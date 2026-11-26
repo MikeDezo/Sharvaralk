@@ -12,7 +12,7 @@
     {
       "binding": "DB",
       "database_name": "sharvaralk",
-      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+      "database_id": "24cfd685-c29e-4b31-a56c-17734a2e05b4",
       "migrations_dir": "migrations"
     }
   ]
