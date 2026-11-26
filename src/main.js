@@ -120,7 +120,7 @@ function spellSection(number) {
 }
 
 function newCharacter() {
-  return { id: crypto.randomUUID(), name: "Nouveau personnage", fields: {} };
+  return { id: crypto.randomUUID(), name: "Nouveau personnage", assignedPlayerId: null, fields: {} };
 }
 
 function createInitialState() {
@@ -137,7 +137,6 @@ function parseSavedState(saved) {
   if (
     !parsed ||
     !Array.isArray(parsed.characters) ||
-    parsed.characters.length === 0 ||
     !parsed.characters.every((character) =>
       character &&
       typeof character.id === "string" &&
@@ -149,10 +148,13 @@ function parseSavedState(saved) {
     throw new Error("Les données locales de la fiche ne sont pas valides.");
   }
 
-  parsed.characters.forEach(migrateCharacterFields);
+  parsed.characters.forEach((character) => {
+    migrateCharacterFields(character);
+    character.assignedPlayerId ??= null;
+  });
   const activeId = parsed.characters.some((character) => character.id === parsed.activeId)
     ? parsed.activeId
-    : parsed.characters[0].id;
+    : parsed.characters[0]?.id ?? "";
   return { activeId, characters: parsed.characters };
 }
 
@@ -165,19 +167,23 @@ function isValidRemoteCharacter(character) {
   return character &&
     typeof character.id === "string" &&
     typeof character.name === "string" &&
+    (character.assignedPlayerId === null || typeof character.assignedPlayerId === "string") &&
     character.fields &&
     typeof character.fields === "object" &&
     !Array.isArray(character.fields) &&
     Object.values(character.fields).every((value) => typeof value === "string");
 }
 
-async function requestCharacters(method, playerId, characters) {
+async function requestCharacters(method, roomId, playerId, characters) {
   const url = new URL("/api/characters", window.location.origin);
-  if (method === "GET") url.searchParams.set("playerId", playerId);
+  if (method === "GET") {
+    url.searchParams.set("roomId", roomId);
+    url.searchParams.set("playerId", playerId);
+  }
   const options = { method };
   if (method !== "GET") {
     options.headers = { "content-type": "application/json" };
-    options.body = JSON.stringify({ playerId, characters });
+    options.body = JSON.stringify({ roomId, playerId, characters });
   }
   const response = await fetch(url, options);
   let result;
@@ -195,7 +201,27 @@ async function requestCharacters(method, playerId, characters) {
   return result;
 }
 
-async function loadD1State(playerId) {
+async function requestCharacter(method, roomId, characterId, character) {
+  const url = new URL(`/api/characters/${encodeURIComponent(characterId)}`, window.location.origin);
+  if (method === "DELETE") url.searchParams.set("roomId", roomId);
+  const response = await fetch(url, {
+    method,
+    headers: method === "PUT" ? { "content-type": "application/json" } : undefined,
+    body: method === "PUT" ? JSON.stringify({ roomId, character }) : undefined
+  });
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error("Le serveur a renvoyé une réponse illisible.");
+  }
+  if (!response.ok) {
+    throw new Error(result.error || `Erreur HTTP ${response.status}`);
+  }
+  return result;
+}
+
+async function loadD1State(roomId, playerId, isGM) {
   let saved = null;
   let migrationWarning = null;
   try {
@@ -213,10 +239,16 @@ async function loadD1State(playerId) {
     }
   }
 
-  let remoteCharacters = (await requestCharacters("GET", playerId)).characters;
+  let remoteCharacters = (await requestCharacters("GET", roomId, playerId)).characters;
   if (localState) {
-    await requestCharacters("POST", playerId, localState.characters);
-    remoteCharacters = (await requestCharacters("GET", playerId)).characters;
+    if (localState.characters.length > 0) {
+      const characters = localState.characters.map((character) => ({
+        ...character,
+        assignedPlayerId: character.assignedPlayerId ?? (isGM ? null : playerId)
+      }));
+      await requestCharacters("POST", roomId, playerId, characters);
+      remoteCharacters = (await requestCharacters("GET", roomId, playerId)).characters;
+    }
     try {
       localStorage.removeItem(STORAGE_KEY);
     } catch (error) {
@@ -228,15 +260,6 @@ async function loadD1State(playerId) {
     migrationWarning = localStateError;
   }
 
-  if (remoteCharacters.length === 0) {
-    const character = newCharacter();
-    await requestCharacters("POST", playerId, [character]);
-    remoteCharacters = (await requestCharacters("GET", playerId)).characters;
-  }
-
-  if (remoteCharacters.length === 0) {
-    throw new Error("Aucune fiche n’a pu être chargée depuis D1.");
-  }
   let savedActiveId = null;
   try {
     savedActiveId = localStorage.getItem(ACTIVE_KEY);
@@ -244,13 +267,18 @@ async function loadD1State(playerId) {
     migrationWarning ??= error;
   }
   const preferredId = localState?.activeId ?? savedActiveId;
-  const activeId = remoteCharacters.some((character) => character.id === preferredId)
+  const visibleCharacters = isGM
+    ? remoteCharacters
+    : remoteCharacters.filter((character) => character.assignedPlayerId === playerId);
+  const activeId = visibleCharacters.some((character) => character.id === preferredId)
     ? preferredId
-    : remoteCharacters[0].id;
-  try {
-    localStorage.setItem(ACTIVE_KEY, activeId);
-  } catch (error) {
-    migrationWarning ??= error;
+    : visibleCharacters[0]?.id ?? "";
+  if (activeId) {
+    try {
+      localStorage.setItem(ACTIVE_KEY, activeId);
+    } catch (error) {
+      migrationWarning ??= error;
+    }
   }
   return {
     activeId,
@@ -297,13 +325,20 @@ let state = { activeId: "", characters: [] };
 let storageReady = false;
 let storageMode = "local";
 let playerId = "";
+let roomId = "";
+let isGM = true;
+let roomPlayers = [];
 let saveTimer;
-let pendingSnapshot;
+const pendingCharacters = new Map();
 let savingRemote = false;
+let remoteSavePromise;
+let refreshQueued = false;
 let statusTimer;
 const tabContainer = document.querySelector("#page-tabs");
 const content = document.querySelector("#sheet-content");
 const characterSelect = document.querySelector("#character-select");
+const assignmentControl = document.querySelector("#assignment-control");
+const assignmentSelect = document.querySelector("#character-assignment");
 const saveStatus = document.querySelector("#save-status");
 let currentPageId = pages[0].id;
 
@@ -318,7 +353,7 @@ function showStatus(message, error = false) {
   }
 }
 
-function saveState() {
+function saveState(character = activeCharacter()) {
   if (!storageReady) return;
   if (storageMode === "local") {
     try {
@@ -330,10 +365,11 @@ function saveState() {
     return;
   }
 
-  pendingSnapshot = state.characters.map((character) => ({
+  if (!character) return;
+  pendingCharacters.set(character.id, {
     ...character,
     fields: { ...character.fields }
-  }));
+  });
   showStatus("Enregistrement dans D1…");
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => { void flushRemoteSave(); }, 350);
@@ -349,52 +385,146 @@ function saveActiveSelection() {
 }
 
 async function flushRemoteSave() {
-  if (savingRemote || !pendingSnapshot) return;
+  if (remoteSavePromise) return remoteSavePromise;
+  if (pendingCharacters.size === 0) return true;
   savingRemote = true;
-  let failed = false;
-  while (pendingSnapshot) {
-    const snapshot = pendingSnapshot;
-    pendingSnapshot = null;
-    try {
-      await requestCharacters("PUT", playerId, snapshot);
-    } catch (error) {
-      const hasNewerSnapshot = pendingSnapshot !== null;
-      pendingSnapshot ??= snapshot;
-      showStatus(`Échec de sauvegarde D1 : ${error.message}`, true);
-      if (hasNewerSnapshot) continue;
-      failed = true;
-      break;
+  remoteSavePromise = (async () => {
+    let failed = false;
+    let notificationFailed = false;
+    while (pendingCharacters.size > 0) {
+      const [characterId, snapshot] = pendingCharacters.entries().next().value;
+      pendingCharacters.delete(characterId);
+      try {
+        await requestCharacter("PUT", roomId, characterId, snapshot);
+        try {
+          await OBR.broadcast.sendMessage("sharvaralk.characters", { roomId }, { destination: "REMOTE" });
+        } catch (error) {
+          notificationFailed = true;
+          console.error("Could not notify room participants about a saved character:", error);
+        }
+      } catch (error) {
+        const hasNewerSnapshot = pendingCharacters.has(characterId);
+        if (!hasNewerSnapshot) pendingCharacters.set(characterId, snapshot);
+        showStatus(`Échec de sauvegarde D1 : ${error.message}`, true);
+        if (hasNewerSnapshot) continue;
+        failed = true;
+        break;
+      }
     }
+    if (!failed) {
+      showStatus(notificationFailed
+        ? "Fiches enregistrées, mais les autres participants doivent actualiser."
+        : "Modifications enregistrées dans D1", notificationFailed);
+    }
+    return !failed;
+  })().finally(() => {
+    savingRemote = false;
+    remoteSavePromise = undefined;
+    if (refreshQueued) {
+      refreshQueued = false;
+      void refreshRoomState();
+    }
+  });
+  return remoteSavePromise;
+}
+
+function visibleCharacters() {
+  if (storageMode !== "d1" || isGM) return state.characters;
+  return state.characters.filter((character) => character.assignedPlayerId === playerId);
+}
+
+function characterOptionLabel(character) {
+  if (!isGM) return character.name;
+  if (!character.assignedPlayerId) return `${character.name} — PNJ`;
+  const player = roomPlayers.find((candidate) => candidate.id === character.assignedPlayerId);
+  return `${character.name} — ${player?.name ?? "joueur absent"}`;
+}
+
+async function refreshRoomState() {
+  if (!storageReady || storageMode !== "d1") return;
+  if (savingRemote || pendingCharacters.size > 0) {
+    refreshQueued = true;
+    return;
   }
-  savingRemote = false;
-  if (!failed) showStatus("Modifications enregistrées dans D1");
+  try {
+    const characters = (await requestCharacters("GET", roomId, playerId)).characters;
+    if (savingRemote || pendingCharacters.size > 0) {
+      refreshQueued = true;
+      return;
+    }
+    state.characters = characters;
+    if (!visibleCharacters().some((character) => character.id === state.activeId)) {
+      state.activeId = visibleCharacters()[0]?.id ?? "";
+    }
+    renderCharacterSelect();
+    renderPage(currentPageId);
+    showStatus("Feuilles de la salle actualisées");
+  } catch (error) {
+    showStatus(`Impossible d’actualiser les feuilles : ${error.message}`, true);
+  }
 }
 
 function activeCharacter() {
-  return state.characters.find((character) => character.id === state.activeId);
+  return visibleCharacters().find((character) => character.id === state.activeId);
 }
 
 function setCharacterName(character, name) {
   character.name = name.trim() || "Personnage sans nom";
-  characterSelect.querySelector(`option[value="${CSS.escape(character.id)}"]`).textContent = character.name;
+  const option = characterSelect.querySelector(`option[value="${CSS.escape(character.id)}"]`);
+  if (option) option.textContent = characterOptionLabel(character);
 }
 
 function renderCharacterSelect() {
+  const characters = visibleCharacters();
   characterSelect.replaceChildren();
-  for (const character of state.characters) {
+  for (const character of characters) {
     const option = document.createElement("option");
     option.value = character.id;
-    option.textContent = character.name;
+    option.textContent = characterOptionLabel(character);
     option.selected = character.id === state.activeId;
     characterSelect.append(option);
   }
-  characterSelect.disabled = !storageReady;
-  document.querySelector("#add-character").disabled = !storageReady;
-  document.querySelector("#delete-character").disabled = state.characters.length <= 1 || !storageReady;
+  characterSelect.disabled = !storageReady || characters.length <= 1;
+  tabContainer.hidden = characters.length === 0;
+  const addButton = document.querySelector("#add-character");
+  const deleteButton = document.querySelector("#delete-character");
+  addButton.hidden = !storageReady || !isGM;
+  deleteButton.hidden = !storageReady || !isGM;
+  addButton.disabled = !storageReady;
+  deleteButton.disabled = !storageReady || !activeCharacter();
+  renderAssignmentControl();
+}
+
+function renderAssignmentControl() {
+  assignmentControl.hidden = !storageReady || !isGM || !activeCharacter();
+  assignmentSelect.replaceChildren();
+  if (assignmentControl.hidden) return;
+
+  const unassigned = document.createElement("option");
+  unassigned.value = "";
+  unassigned.textContent = "PNJ — non attribué";
+  assignmentSelect.append(unassigned);
+
+  for (const player of roomPlayers.filter((candidate) => candidate.role === "PLAYER")) {
+    const option = document.createElement("option");
+    option.value = player.id;
+    option.textContent = player.name;
+    assignmentSelect.append(option);
+  }
+
+  const character = activeCharacter();
+  if (character.assignedPlayerId && !roomPlayers.some((player) => player.id === character.assignedPlayerId)) {
+    const unavailable = document.createElement("option");
+    unavailable.value = character.assignedPlayerId;
+    unavailable.textContent = "Joueur absent";
+    assignmentSelect.append(unavailable);
+  }
+  assignmentSelect.value = character.assignedPlayerId ?? "";
 }
 
 function renderTabs(selectedPage = pages[0].id) {
   tabContainer.replaceChildren();
+  tabContainer.hidden = visibleCharacters().length === 0;
   for (const page of pages) {
     const button = document.createElement("button");
     button.className = "page-tab";
@@ -434,7 +564,7 @@ function bindFieldInput(input, key, character) {
   input.addEventListener("input", () => {
     character.fields[key] = input.value;
     if (key === "name" && character.id === state.activeId) setCharacterName(character, input.value);
-    saveState();
+    saveState(character);
   });
 }
 
@@ -695,7 +825,7 @@ function renderTable(section, pageId, sectionIndex, character) {
       input.value = character.fields[fieldKey] ?? (typeof table.rows === "number" ? "" : table.rows[row] ?? "");
       input.addEventListener("input", () => {
         character.fields[fieldKey] = input.value;
-        saveState();
+        saveState(character);
       });
       grid.append(input);
     }
@@ -716,7 +846,9 @@ function renderPage(pageId) {
     const notice = document.createElement("div");
     notice.className = "empty-state";
     notice.textContent = storageReady
-      ? "Créez un personnage pour commencer."
+      ? isGM
+        ? "Aucune fiche dans cette salle. Utilisez « Nouveau » pour en créer une."
+        : "Le GM ne vous a pas encore attribué de fiche. Les personnages non attribués sont des PNJ."
       : storageMode === "d1"
         ? "Impossible de charger les fiches depuis D1. Vérifiez la configuration Cloudflare."
         : "Les données enregistrées sont illisibles. Elles n'ont pas été remplacées.";
@@ -759,32 +891,59 @@ function renderPage(pageId) {
 
 characterSelect.addEventListener("change", () => {
   state.activeId = characterSelect.value;
-  saveState();
+  if (storageMode === "local") saveState();
   saveActiveSelection();
+  renderCharacterSelect();
   renderPage(currentPageId);
 });
 
+assignmentSelect.addEventListener("change", () => {
+  const character = activeCharacter();
+  if (!isGM || !character) return;
+  character.assignedPlayerId = assignmentSelect.value || null;
+  saveState(character);
+  renderCharacterSelect();
+});
+
 document.querySelector("#add-character").addEventListener("click", () => {
-  if (!storageReady) {
-    showStatus("Impossible de sauvegarder tant que les données existantes sont illisibles.", true);
+  if (!storageReady || !isGM) {
+    showStatus("Seul le GM peut créer une fiche.", true);
     return;
   }
   const character = newCharacter();
   state.characters.push(character);
   state.activeId = character.id;
-  saveState();
+  saveState(character);
   saveActiveSelection();
   renderCharacterSelect();
   renderPage(pages[0].id);
 });
 
-document.querySelector("#delete-character").addEventListener("click", () => {
-  if (state.characters.length <= 1 || !storageReady) return;
+document.querySelector("#delete-character").addEventListener("click", async () => {
+  if (!isGM || !storageReady) return;
   const character = activeCharacter();
+  if (!character) return;
   if (!window.confirm(`Supprimer la fiche de ${character.name} ? Cette action est définitive.`)) return;
+
+  if (storageMode === "d1") {
+    clearTimeout(saveTimer);
+    if (!await flushRemoteSave()) return;
+    try {
+      await requestCharacter("DELETE", roomId, character.id);
+      try {
+        await OBR.broadcast.sendMessage("sharvaralk.characters", { roomId }, { destination: "REMOTE" });
+      } catch (error) {
+        console.error("Could not notify room participants about a deleted character:", error);
+      }
+    } catch (error) {
+      showStatus(`Échec de suppression D1 : ${error.message}`, true);
+      return;
+    }
+  }
+
   state.characters = state.characters.filter((item) => item.id !== character.id);
-  state.activeId = state.characters[0].id;
-  saveState();
+  state.activeId = visibleCharacters()[0]?.id ?? "";
+  if (storageMode === "local") saveState();
   saveActiveSelection();
   renderCharacterSelect();
   renderPage(pages[0].id);
@@ -797,7 +956,10 @@ async function initializeStorage() {
     showStatus("Chargement des fiches depuis D1…");
     try {
       playerId = await OBR.player.getId();
-      const loaded = await loadD1State(playerId);
+      roomId = OBR.room.id;
+      isGM = await OBR.player.getRole() === "GM";
+      roomPlayers = await OBR.party.getPlayers();
+      const loaded = await loadD1State(roomId, playerId, isGM);
       state = { activeId: loaded.activeId, characters: loaded.characters };
       storageReady = true;
       document.querySelector(".status-note").textContent = "Stockage cloud D1";
@@ -806,12 +968,25 @@ async function initializeStorage() {
       } else {
         showStatus("Fiches chargées depuis D1");
       }
+      OBR.party.onChange((players) => {
+        roomPlayers = players;
+        renderCharacterSelect();
+      });
+      OBR.broadcast.onMessage("sharvaralk.characters", (event) => {
+        if (event.data?.roomId === roomId) void refreshRoomState();
+      });
+      try {
+        await OBR.broadcast.sendMessage("sharvaralk.characters", { roomId }, { destination: "REMOTE" });
+      } catch (error) {
+        console.error("Could not notify room participants that this extension is ready:", error);
+      }
     } catch (error) {
       state = { activeId: "", characters: [] };
       showStatus(`Fiches non chargées depuis D1 : ${error.message}`, true);
     }
   } else {
     storageMode = "local";
+    isGM = true;
     document.querySelector(".status-note").textContent = "Stockage local";
     try {
       state = loadLocalState();

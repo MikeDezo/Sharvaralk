@@ -106,8 +106,24 @@ h1 em {
 
 .character-tools {
   display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
   align-items: center;
   gap: 7px;
+}
+
+.assignment-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.assignment-control[hidden] {
+  display: none;
 }
 
 .character-tools select {
@@ -118,6 +134,10 @@ h1 em {
   border-radius: 7px;
   background: var(--surface);
   color: var(--ink);
+}
+
+.assignment-control select {
+  width: 145px;
 }
 
 .button,
@@ -167,6 +187,10 @@ button:disabled {
   overflow-x: auto;
   padding: 0 0 10px;
   scrollbar-width: thin;
+}
+
+.page-tabs[hidden] {
+  display: none;
 }
 
 .page-tab {
