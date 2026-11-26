@@ -19,9 +19,19 @@ Le manifeste Owlbear est `public/manifest.json` et est copié dans `dist/manifes
 
 ## Déploiement Cloudflare Workers
 
-La configuration Wrangler cible le Worker `sharvaralk` et sert le contenu généré dans `dist/`. Après authentification Cloudflare (`npx wrangler login`), déployez avec :
+La configuration Wrangler cible le Worker `sharvaralk` et sert le contenu généré dans `dist/`.
+
+Pour un déploiement depuis **Workers Builds** connecté au dépôt, configure ces commandes sous **Settings → Build** :
+
+- **Build command** : `npm run build`
+- **Deploy command** : `npm run deploy:wrangler`
+
+Le build doit précéder Wrangler, sinon il échoue avec `The directory specified by assets.directory ... /dist does not exist`.
+
+Pour déployer depuis un terminal, authentifie-toi puis utilise :
 
 ```sh
+npx wrangler login
 npm run deploy
 ```
 
