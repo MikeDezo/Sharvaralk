@@ -15,7 +15,7 @@ Le serveur Vite affiche l'adresse locale à ouvrir. Pour vérifier ou publier le
 npm run build
 ```
 
-Le manifeste Owlbear est `public/manifest.json`. Pour installer l'extension dans Owlbear Rodeo, hébergez le contenu de `dist/` sur une URL HTTPS, puis ajoutez l'URL de `manifest.json` dans le gestionnaire d'extensions.
+Le manifeste Owlbear est `public/manifest.json` et est copié dans `dist/manifest.json`. Hébergez le contenu de `dist/` sur un hôte HTTPS statique (à la racine du site ou dans un sous-dossier), puis ajoutez l'URL HTTPS directe de `manifest.json` dans le gestionnaire d'extensions, par exemple `https://exemple.com/Sharvaralk/manifest.json`. Les ressources et les chemins du manifeste sont relatifs pour fonctionner dans un sous-dossier. Le fichier `public/_headers` autorise le chargement CORS des ressources publiques par Owlbear Rodeo sur Cloudflare Workers Static Assets. Si un Worker personnalisé génère les réponses, il doit également ajouter `Access-Control-Allow-Origin: *` à ces réponses.
 
 ## Données
 
