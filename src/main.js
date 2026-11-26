@@ -2,6 +2,7 @@ import OBR from "@owlbear-rodeo/sdk";
 import "./style.css";
 
 const STORAGE_KEY = "sharvaralk.old-school.characters.v1";
+const ACTIVE_KEY = "sharvaralk.old-school.active-character.v1";
 const pages = [
   {
     id: "identity",
@@ -122,11 +123,14 @@ function newCharacter() {
   return { id: crypto.randomUUID(), name: "Nouveau personnage", fields: {} };
 }
 
-function loadState() {
-  const saved = localStorage.getItem(STORAGE_KEY);
+function createInitialState() {
+  const character = newCharacter();
+  return { activeId: character.id, characters: [character] };
+}
+
+function parseSavedState(saved) {
   if (saved === null) {
-    const character = newCharacter();
-    return { activeId: character.id, characters: [character] };
+    return createInitialState();
   }
 
   const parsed = JSON.parse(saved);
@@ -150,6 +154,109 @@ function loadState() {
     ? parsed.activeId
     : parsed.characters[0].id;
   return { activeId, characters: parsed.characters };
+}
+
+function loadLocalState() {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  return parseSavedState(saved);
+}
+
+function isValidRemoteCharacter(character) {
+  return character &&
+    typeof character.id === "string" &&
+    typeof character.name === "string" &&
+    character.fields &&
+    typeof character.fields === "object" &&
+    !Array.isArray(character.fields) &&
+    Object.values(character.fields).every((value) => typeof value === "string");
+}
+
+async function requestCharacters(method, playerId, characters) {
+  const url = new URL("/api/characters", window.location.origin);
+  if (method === "GET") url.searchParams.set("playerId", playerId);
+  const options = { method };
+  if (method !== "GET") {
+    options.headers = { "content-type": "application/json" };
+    options.body = JSON.stringify({ playerId, characters });
+  }
+  const response = await fetch(url, options);
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error("Le serveur a renvoyé une réponse illisible.");
+  }
+  if (!response.ok) {
+    throw new Error(result.error || `Erreur HTTP ${response.status}`);
+  }
+  if (method === "GET" && (!Array.isArray(result.characters) || !result.characters.every(isValidRemoteCharacter))) {
+    throw new Error("Les données reçues depuis D1 ne sont pas valides.");
+  }
+  return result;
+}
+
+async function loadD1State(playerId) {
+  let saved = null;
+  let migrationWarning = null;
+  try {
+    saved = localStorage.getItem(STORAGE_KEY);
+  } catch (error) {
+    migrationWarning = error;
+  }
+  let localState = null;
+  let localStateError = null;
+  if (saved !== null) {
+    try {
+      localState = parseSavedState(saved);
+    } catch (error) {
+      localStateError = error;
+    }
+  }
+
+  let remoteCharacters = (await requestCharacters("GET", playerId)).characters;
+  if (localState) {
+    await requestCharacters("POST", playerId, localState.characters);
+    remoteCharacters = (await requestCharacters("GET", playerId)).characters;
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch (error) {
+      migrationWarning ??= error;
+    }
+  } else if (localStateError && remoteCharacters.length === 0) {
+    throw localStateError;
+  } else if (localStateError) {
+    migrationWarning = localStateError;
+  }
+
+  if (remoteCharacters.length === 0) {
+    const character = newCharacter();
+    await requestCharacters("POST", playerId, [character]);
+    remoteCharacters = (await requestCharacters("GET", playerId)).characters;
+  }
+
+  if (remoteCharacters.length === 0) {
+    throw new Error("Aucune fiche n’a pu être chargée depuis D1.");
+  }
+  let savedActiveId = null;
+  try {
+    savedActiveId = localStorage.getItem(ACTIVE_KEY);
+  } catch (error) {
+    migrationWarning ??= error;
+  }
+  const preferredId = localState?.activeId ?? savedActiveId;
+  const activeId = remoteCharacters.some((character) => character.id === preferredId)
+    ? preferredId
+    : remoteCharacters[0].id;
+  try {
+    localStorage.setItem(ACTIVE_KEY, activeId);
+  } catch (error) {
+    migrationWarning ??= error;
+  }
+  return {
+    activeId,
+    characters: remoteCharacters,
+    migrationWarning
+  };
 }
 
 function migrateCharacterFields(character) {
@@ -186,22 +293,19 @@ function migrateCharacterFields(character) {
   }
 }
 
-let state;
-let storageReady = true;
+let state = { activeId: "", characters: [] };
+let storageReady = false;
+let storageMode = "local";
+let playerId = "";
+let saveTimer;
+let pendingSnapshot;
+let savingRemote = false;
 let statusTimer;
 const tabContainer = document.querySelector("#page-tabs");
 const content = document.querySelector("#sheet-content");
 const characterSelect = document.querySelector("#character-select");
 const saveStatus = document.querySelector("#save-status");
 let currentPageId = pages[0].id;
-
-try {
-  state = loadState();
-} catch (error) {
-  state = { activeId: "", characters: [] };
-  storageReady = false;
-  showStatus(`Fiche non chargée : ${error.message}`, true);
-}
 
 function showStatus(message, error = false) {
   saveStatus.textContent = message;
@@ -216,12 +320,54 @@ function showStatus(message, error = false) {
 
 function saveState() {
   if (!storageReady) return;
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    showStatus("Modifications enregistrées");
-  } catch (error) {
-    showStatus(`Échec de sauvegarde : ${error.message}`, true);
+  if (storageMode === "local") {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      showStatus("Modifications enregistrées");
+    } catch (error) {
+      showStatus(`Échec de sauvegarde : ${error.message}`, true);
+    }
+    return;
   }
+
+  pendingSnapshot = state.characters.map((character) => ({
+    ...character,
+    fields: { ...character.fields }
+  }));
+  showStatus("Enregistrement dans D1…");
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { void flushRemoteSave(); }, 350);
+}
+
+function saveActiveSelection() {
+  if (storageMode !== "d1") return;
+  try {
+    localStorage.setItem(ACTIVE_KEY, state.activeId);
+  } catch (error) {
+    showStatus(`Le personnage actif ne sera pas mémorisé : ${error.message}`, true);
+  }
+}
+
+async function flushRemoteSave() {
+  if (savingRemote || !pendingSnapshot) return;
+  savingRemote = true;
+  let failed = false;
+  while (pendingSnapshot) {
+    const snapshot = pendingSnapshot;
+    pendingSnapshot = null;
+    try {
+      await requestCharacters("PUT", playerId, snapshot);
+    } catch (error) {
+      const hasNewerSnapshot = pendingSnapshot !== null;
+      pendingSnapshot ??= snapshot;
+      showStatus(`Échec de sauvegarde D1 : ${error.message}`, true);
+      if (hasNewerSnapshot) continue;
+      failed = true;
+      break;
+    }
+  }
+  savingRemote = false;
+  if (!failed) showStatus("Modifications enregistrées dans D1");
 }
 
 function activeCharacter() {
@@ -242,6 +388,8 @@ function renderCharacterSelect() {
     option.selected = character.id === state.activeId;
     characterSelect.append(option);
   }
+  characterSelect.disabled = !storageReady;
+  document.querySelector("#add-character").disabled = !storageReady;
   document.querySelector("#delete-character").disabled = state.characters.length <= 1 || !storageReady;
 }
 
@@ -569,7 +717,9 @@ function renderPage(pageId) {
     notice.className = "empty-state";
     notice.textContent = storageReady
       ? "Créez un personnage pour commencer."
-      : "Les données enregistrées sont illisibles. Elles n'ont pas été remplacées.";
+      : storageMode === "d1"
+        ? "Impossible de charger les fiches depuis D1. Vérifiez la configuration Cloudflare."
+        : "Les données enregistrées sont illisibles. Elles n'ont pas été remplacées.";
     content.append(notice);
     return;
   }
@@ -610,6 +760,7 @@ function renderPage(pageId) {
 characterSelect.addEventListener("change", () => {
   state.activeId = characterSelect.value;
   saveState();
+  saveActiveSelection();
   renderPage(currentPageId);
 });
 
@@ -622,6 +773,7 @@ document.querySelector("#add-character").addEventListener("click", () => {
   state.characters.push(character);
   state.activeId = character.id;
   saveState();
+  saveActiveSelection();
   renderCharacterSelect();
   renderPage(pages[0].id);
 });
@@ -633,14 +785,47 @@ document.querySelector("#delete-character").addEventListener("click", () => {
   state.characters = state.characters.filter((item) => item.id !== character.id);
   state.activeId = state.characters[0].id;
   saveState();
+  saveActiveSelection();
   renderCharacterSelect();
   renderPage(pages[0].id);
 });
 
-renderCharacterSelect();
-renderTabs();
-renderPage(pages[0].id);
-
-OBR.onReady(() => {
+async function initializeStorage() {
   document.documentElement.dataset.owlbear = String(OBR.isAvailable);
-});
+  if (OBR.isAvailable) {
+    storageMode = "d1";
+    showStatus("Chargement des fiches depuis D1…");
+    try {
+      playerId = await OBR.player.getId();
+      const loaded = await loadD1State(playerId);
+      state = { activeId: loaded.activeId, characters: loaded.characters };
+      storageReady = true;
+      document.querySelector(".status-note").textContent = "Stockage cloud D1";
+      if (loaded.migrationWarning) {
+        showStatus(`Fiches D1 chargées, mais certaines données locales n'ont pas pu être migrées : ${loaded.migrationWarning.message}`, true);
+      } else {
+        showStatus("Fiches chargées depuis D1");
+      }
+    } catch (error) {
+      state = { activeId: "", characters: [] };
+      showStatus(`Fiches non chargées depuis D1 : ${error.message}`, true);
+    }
+  } else {
+    storageMode = "local";
+    document.querySelector(".status-note").textContent = "Stockage local";
+    try {
+      state = loadLocalState();
+      storageReady = true;
+      showStatus("Mode local (hors Owlbear Rodeo)");
+    } catch (error) {
+      state = { activeId: "", characters: [] };
+      showStatus(`Fiche non chargée : ${error.message}`, true);
+    }
+  }
+  renderCharacterSelect();
+  renderTabs();
+  renderPage(pages[0].id);
+}
+
+showStatus("Chargement des fiches…");
+OBR.onReady(() => { void initializeStorage(); });

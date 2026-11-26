@@ -2,7 +2,18 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "sharvaralk",
   "compatibility_date": "2026-11-26",
+  "main": "./src/worker.js",
   "assets": {
-    "directory": "./dist"
-  }
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "sharvaralk",
+      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+      "migrations_dir": "migrations"
+    }
+  ]
 }
