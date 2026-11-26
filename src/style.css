@@ -148,14 +148,20 @@ h1 em {
 
 .button,
 .icon-button {
+  display: grid;
+  width: 36px;
   height: 36px;
+  flex: 0 0 36px;
+  place-items: center;
   border: 1px solid transparent;
   border-radius: 7px;
   font-weight: 600;
+  font-size: 20px;
+  line-height: 1;
 }
 
 .button {
-  padding: 0 12px;
+  padding: 0;
   white-space: nowrap;
 }
 
@@ -169,12 +175,9 @@ h1 em {
 }
 
 .icon-button {
-  width: 36px;
   border-color: var(--line);
   background: var(--surface);
   color: var(--muted);
-  font-size: 20px;
-  line-height: 1;
 }
 
 .icon-button:hover:not(:disabled) {
