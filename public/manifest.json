@@ -1,12 +1,12 @@
 {
-  "name": "Fiche Old School",
+  "name": "Sharvaralk",
   "version": "1.0.1",
   "manifest_version": 1,
   "description": "Une fiche de personnage Old School à remplir et sauvegarder.",
   "author": "Sharvaralk",
   "icon": "./icon.svg",
   "action": {
-    "title": "Fiche Old School",
+    "title": "Sharvaralk",
     "icon": "./icon.svg",
     "popover": "./",
     "width": 760,
