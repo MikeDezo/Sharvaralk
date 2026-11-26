@@ -596,12 +596,62 @@ button:disabled {
   gap: 12px;
 }
 
+.section-list-spellbook {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .sheet-card {
   min-width: 0;
   padding: 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: rgb(255 255 255 / 2%);
+}
+
+.spell-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.spell-card-heading h3 {
+  margin: 0;
+}
+
+.spell-delete-button {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 19px;
+  line-height: 1;
+}
+
+.spell-delete-button:hover {
+  border-color: #b54b61;
+  color: var(--accent-light);
+}
+
+.spell-add-button {
+  height: 36px;
+  margin-top: 12px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.spell-add-button:hover {
+  background: #c13954;
 }
 
 .sheet-card h3 {

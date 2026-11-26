@@ -95,7 +95,7 @@ const pages = [
     id: "spellbook-one",
     title: "Grimoire",
     subtitle: "Sorts & formules",
-    sections: Array.from({ length: 6 }, (_, index) => spellSection(index + 1))
+    spellbook: true
   }
 ];
 
@@ -111,6 +111,17 @@ function spellSection(number) {
       [`spell-${number}-description`, "Effet / notes", "textarea", "large"]
     ]
   };
+}
+
+function getSpellCount(character) {
+  const savedCount = Number(character.fields["spell-count"]);
+  if (Number.isInteger(savedCount) && savedCount >= 0) return savedCount;
+
+  const existingSpellNumbers = Object.keys(character.fields)
+    .map((key) => key.match(/^spell-(\d+)-/))
+    .filter(Boolean)
+    .map((match) => Number(match[1]));
+  return existingSpellNumbers.length > 0 ? Math.max(...existingSpellNumbers) : 2;
 }
 
 function newCharacter() {
@@ -863,13 +874,57 @@ function renderPage(pageId) {
   content.append(heading);
 
   const sectionList = document.createElement("div");
-  sectionList.className = "section-list";
-  for (const [index, section] of page.sections.entries()) {
+  sectionList.className = `section-list${page.spellbook ? " section-list-spellbook" : ""}`;
+  const sections = page.spellbook
+    ? Array.from({ length: getSpellCount(character) }, (_, index) => spellSection(index + 1))
+    : page.sections;
+  for (const [index, section] of sections.entries()) {
     const card = document.createElement("section");
     card.className = "sheet-card";
-    const title = document.createElement("h3");
-    title.textContent = section.title;
-    card.append(title);
+    if (page.spellbook) {
+      const cardHeading = document.createElement("div");
+      cardHeading.className = "spell-card-heading";
+      const title = document.createElement("h3");
+      title.textContent = section.title;
+      const deleteButton = document.createElement("button");
+      deleteButton.className = "spell-delete-button";
+      deleteButton.type = "button";
+      deleteButton.textContent = "×";
+      deleteButton.setAttribute("aria-label", `Supprimer ${section.title.toLowerCase()}`);
+      deleteButton.title = `Supprimer ${section.title.toLowerCase()}`;
+      deleteButton.addEventListener("click", () => {
+        const spellNumber = index + 1;
+        const spellCount = getSpellCount(character);
+        const fieldsByNumber = Object.keys(character.fields)
+          .map((key) => ({ key, match: key.match(/^spell-(\d+)-(.+)$/) }))
+          .filter(({ match }) => match && Number(match[1]) >= spellNumber);
+        const suffixes = new Set(fieldsByNumber.map(({ match }) => match[2]));
+
+        for (let number = spellNumber; number < spellCount; number += 1) {
+          for (const suffix of suffixes) {
+            const currentKey = `spell-${number}-${suffix}`;
+            const nextKey = `spell-${number + 1}-${suffix}`;
+            if (Object.hasOwn(character.fields, nextKey)) {
+              character.fields[currentKey] = character.fields[nextKey];
+            } else {
+              delete character.fields[currentKey];
+            }
+          }
+        }
+        for (const { key, match } of fieldsByNumber) {
+          if (Number(match[1]) === spellCount) delete character.fields[key];
+        }
+        character.fields["spell-count"] = String(spellCount - 1);
+        saveState(character);
+        renderPage(page.id);
+      });
+      cardHeading.append(title, deleteButton);
+      card.append(cardHeading);
+    } else {
+      const title = document.createElement("h3");
+      title.textContent = section.title;
+      card.append(title);
+    }
     if (section.fields) {
       const fields = document.createElement("div");
       fields.className = "field-grid";
@@ -880,6 +935,18 @@ function renderPage(pageId) {
     sectionList.append(card);
   }
   content.append(sectionList);
+  if (page.spellbook) {
+    const addSpellButton = document.createElement("button");
+    addSpellButton.className = "spell-add-button";
+    addSpellButton.type = "button";
+    addSpellButton.textContent = "＋ Ajouter un sort";
+    addSpellButton.addEventListener("click", () => {
+      character.fields["spell-count"] = String(getSpellCount(character) + 1);
+      saveState(character);
+      renderPage(page.id);
+    });
+    content.append(addSpellButton);
+  }
   content.scrollTop = 0;
 }
 

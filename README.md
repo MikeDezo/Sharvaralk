@@ -1,6 +1,6 @@
 # Sharvaralk — Fiche Old School
 
-Extension Owlbear Rodeo proposant une fiche de personnage numérique inspirée des six pages de la fiche Old School : identité et caractéristiques, équipement, compétences, talents et deux pages de grimoire.
+Extension Owlbear Rodeo proposant une fiche de personnage numérique inspirée de la fiche Old School : identité et caractéristiques, équipement, compétences, talents et grimoire extensible.
 
 ## Développement
 
