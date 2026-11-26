@@ -7,55 +7,7 @@ const pages = [
     id: "identity",
     title: "Personnage",
     subtitle: "Identité & caractéristiques",
-    sections: [
-      {
-        title: "Identité",
-        fields: [
-          ["name", "Nom du personnage", "text", "large"],
-          ["player", "Joueur", "text"],
-          ["ancestry", "Origine / peuple", "text"],
-          ["class", "Classe / profession", "text"],
-          ["level", "Niveau", "number"],
-          ["experience", "Expérience", "number"],
-          ["age", "Âge", "text"],
-          ["alignment", "Tendance", "text"],
-          ["faith", "Croyance", "text"],
-          ["background", "Histoire / origine", "text", "large"]
-        ]
-      },
-      {
-        title: "Caractéristiques",
-        table: {
-          columns: ["Caractéristique", "Valeur", "Modificateur", "Notes"],
-          rows: ["Force", "Dextérité", "Constitution", "Intelligence", "Sagesse", "Charisme"],
-          widths: ["wide", "small", "small", "wide"]
-        }
-      },
-      {
-        title: "Combat & déplacements",
-        fields: [
-          ["movement", "Déplacement", "text"],
-          ["initiative", "Initiative", "text"],
-          ["armor-class", "Classe d'armure", "text"],
-          ["hit-points", "Points de vie", "text"],
-          ["current-hp", "PV actuels", "number"],
-          ["temporary-hp", "PV temporaires", "number"],
-          ["attacks", "Attaques", "text"],
-          ["damage", "Dégâts", "text"]
-        ]
-      },
-      {
-        title: "Description & résistances",
-        fields: [
-          ["appearance", "Apparence", "textarea", "large"],
-          ["personality", "Personnalité", "textarea", "large"],
-          ["resistance-physical", "Résistance physique", "text"],
-          ["resistance-magic", "Résistance magique", "text"],
-          ["resistance-poison", "Résistance au poison", "text"],
-          ["resistance-fear", "Résistance à la peur", "text"]
-        ]
-      }
-    ]
+    layout: "character"
   },
   {
     id: "equipment",
@@ -193,10 +145,45 @@ function loadState() {
     throw new Error("Les données locales de la fiche ne sont pas valides.");
   }
 
+  parsed.characters.forEach(migrateCharacterFields);
   const activeId = parsed.characters.some((character) => character.id === parsed.activeId)
     ? parsed.activeId
     : parsed.characters[0].id;
   return { activeId, characters: parsed.characters };
+}
+
+function migrateCharacterFields(character) {
+  const oldAttributes = [
+    { oldRow: 0, valueColumn: 1, modifierColumn: 2, newColumn: 2 },
+    { oldRow: 1, valueColumn: 1, modifierColumn: 2, newColumn: 5 },
+    { oldRow: 2, valueColumn: 1, modifierColumn: 2, newColumn: 3 },
+    { oldRow: 3, valueColumn: 1, modifierColumn: 2, newColumn: 9 },
+    { oldRow: 4, valueColumn: 1, modifierColumn: 2, newColumn: 7 },
+    { oldRow: 5, valueColumn: 1, modifierColumn: 2, newColumn: 13 }
+  ];
+
+  for (const { oldRow, valueColumn, modifierColumn, newColumn } of oldAttributes) {
+    const oldValue = character.fields[`identity-table-1-${oldRow}-${valueColumn}`];
+    const oldModifier = character.fields[`identity-table-1-${oldRow}-${modifierColumn}`];
+    if (oldValue && !character.fields[`stats-0-${newColumn}`]) {
+      character.fields[`stats-0-${newColumn}`] = oldValue;
+    }
+    if (oldModifier && !character.fields[`stats-2-${newColumn}`]) {
+      character.fields[`stats-2-${newColumn}`] = oldModifier;
+    }
+  }
+
+  for (const [oldKey, newKey] of [
+    ["attacks", "stats-0-0"],
+    ["damage", "stats-0-1"],
+    ["initiative", "stats-0-8"],
+    ["armor-class", "stats-0-12"],
+    ["temporary-hp", "stats-0-6"]
+  ]) {
+    if (character.fields[oldKey] && !character.fields[newKey]) {
+      character.fields[newKey] = character.fields[oldKey];
+    }
+  }
 }
 
 let state;
@@ -290,13 +277,245 @@ function renderField(field, character) {
   if (type === "textarea") input.rows = 3;
   if (type === "number") input.inputMode = "decimal";
   input.value = character.fields[key] ?? "";
+  bindFieldInput(input, key, character);
+  wrapper.append(input);
+  return wrapper;
+}
+
+function bindFieldInput(input, key, character) {
   input.addEventListener("input", () => {
     character.fields[key] = input.value;
     if (key === "name" && character.id === state.activeId) setCharacterName(character, input.value);
     saveState();
   });
+}
+
+function renderLineField(character, key, label, options = {}) {
+  const wrapper = document.createElement("label");
+  wrapper.className = `line-field${options.className ? ` ${options.className}` : ""}`;
+  const input = document.createElement("input");
+  input.id = `${character.id}-${key}`;
+  input.name = key;
+  input.dataset.field = key;
+  input.type = options.type ?? "text";
+  input.value = character.fields[key] ?? "";
+  if (options.hiddenLabel) {
+    wrapper.setAttribute("aria-label", label);
+  } else {
+    const caption = document.createElement("span");
+    caption.textContent = label;
+    const colon = document.createElement("span");
+    colon.className = "line-colon";
+    colon.textContent = ":";
+    wrapper.append(caption, colon);
+  }
+  bindFieldInput(input, key, character);
   wrapper.append(input);
   return wrapper;
+}
+
+function renderCharacterMatrix(character) {
+  const columns = ["C.C.", "C.T.", "FOR", "END", "ATT", "AGI", "P.V.", "SAG", "INI", "INT", "S.F.", "F.M.", "C.D.", "Soc."];
+  const rows = ["Norm.", "P.C.", "Mod.", "Bonus", "Total"];
+  const matrix = document.createElement("div");
+  matrix.className = "stat-matrix";
+  matrix.setAttribute("role", "table");
+  matrix.setAttribute("aria-label", "Caractéristiques");
+
+  const corner = document.createElement("span");
+  corner.className = "stat-corner";
+  matrix.append(corner);
+  for (const column of columns) {
+    const heading = document.createElement("span");
+    heading.className = "stat-heading";
+    heading.setAttribute("role", "columnheader");
+    heading.textContent = column;
+    matrix.append(heading);
+  }
+
+  rows.forEach((rowName, rowIndex) => {
+    const rowHeading = document.createElement("span");
+    rowHeading.className = "stat-row-heading";
+    rowHeading.setAttribute("role", "rowheader");
+    rowHeading.textContent = rowName;
+    matrix.append(rowHeading);
+
+    columns.forEach((column, columnIndex) => {
+      const key = `stats-${rowIndex}-${columnIndex}`;
+      const input = document.createElement("input");
+      input.className = "stat-input";
+      input.type = "text";
+      input.inputMode = "text";
+      input.dataset.field = key;
+      input.setAttribute("aria-label", `${rowName}, ${column}`);
+      input.setAttribute("role", "cell");
+      input.value = character.fields[key] ?? "";
+      bindFieldInput(input, key, character);
+      matrix.append(input);
+    });
+  });
+  return matrix;
+}
+
+function renderCharacterSheet(character) {
+  const sheet = document.createElement("div");
+  sheet.className = "character-page";
+
+  const top = document.createElement("div");
+  top.className = "character-top";
+  const leftFields = [
+    ["name", "Nom"],
+    ["sex", "Sexe"],
+    ["ancestry", "Race"],
+    ["height", "Taille"],
+    ["weight", "Poids"],
+    ["eyes", "Yeux"],
+    ["hair", "Cheveux"],
+    ["skin", "Peau"]
+  ];
+  const rightFields = [
+    ["age", "Âge"],
+    ["alignment", "Alignement"],
+    ["animalized", "Animalisé"],
+    ["ph", "P.H."],
+    ["astral-sign", "Signe Astral"],
+    ["faith", "Dieux"],
+    ["gift", "Don"],
+    ["illness", "Maladie"]
+  ];
+  for (const fields of [leftFields, rightFields]) {
+    const column = document.createElement("div");
+    column.className = "identity-column";
+    fields.forEach(([key, label]) => column.append(renderLineField(character, key, label)));
+    top.append(column);
+  }
+  sheet.append(top);
+
+  const wideFields = document.createElement("div");
+  wideFields.className = "character-wide-fields";
+  [
+    ["languages", "Langages"],
+    ["alphabet", "Alphabet"],
+    ["qualities", "Qualités"],
+    ["defects", "Défauts"]
+  ].forEach(([key, label]) => wideFields.append(renderLineField(character, key, label)));
+  sheet.append(wideFields);
+
+  const middle = document.createElement("div");
+  middle.className = "character-middle";
+
+  const movement = document.createElement("section");
+  movement.className = "movement-block";
+  movement.append(makeSectionHeading("Mouvement"));
+  [
+    ["movement-prudent", "Prudent"],
+    ["movement", "Normal"],
+    ["movement-fast", "Rapide"],
+    ["movement-sprint", "Sprint"]
+  ].forEach(([key, label]) => movement.append(renderLineField(character, key, label)));
+  middle.append(movement);
+
+  const levels = document.createElement("section");
+  levels.className = "level-block";
+  levels.append(makeSectionHeading("Niveaux"));
+  const levelInput = renderLineField(character, "level", "Niveau", { hiddenLabel: true, type: "number", className: "level-chip" });
+  const experienceInput = renderLineField(character, "experience", "Expérience", { hiddenLabel: true, type: "number", className: "level-box" });
+  levels.append(levelInput, experienceInput);
+  middle.append(levels);
+
+  const crest = document.createElement("div");
+  crest.className = "phoenix-crest";
+  crest.setAttribute("aria-hidden", "true");
+  const emblem = document.createElement("img");
+  emblem.src = `${import.meta.env.BASE_URL}phoenix.svg`;
+  emblem.alt = "";
+  crest.append(emblem);
+  middle.append(crest);
+
+  const hitPoints = document.createElement("section");
+  hitPoints.className = "hit-points-block";
+  hitPoints.append(makeSectionHeading("P.V."));
+  hitPoints.append(
+    renderLineField(character, "hit-points", "Points de vie maximum", {
+      hiddenLabel: true,
+      className: "hp-maximum"
+    }),
+    renderLineField(character, "current-hp", "Points de vie actuels", {
+      hiddenLabel: true,
+      className: "hp-current"
+    })
+  );
+  middle.append(hitPoints);
+
+  const titles = document.createElement("section");
+  titles.className = "titles-block";
+  titles.append(makeSectionHeading("Titre, Surnom"));
+  titles.append(
+    renderLineField(character, "class", "Titre", { hiddenLabel: true }),
+    renderLineField(character, "player", "Surnom / joueur", { hiddenLabel: true }),
+    renderLineField(character, "background", "Histoire / origine", { hiddenLabel: true })
+  );
+  middle.append(titles);
+  sheet.append(middle);
+
+  const physical = document.createElement("section");
+  physical.className = "physical-block";
+  physical.append(makeSectionHeading("Caractéristique Physique"));
+  physical.append(
+    renderLineField(character, "appearance", "Description physique", { hiddenLabel: true }),
+    renderLineField(character, "personality", "Description complémentaire", { hiddenLabel: true })
+  );
+  sheet.append(physical);
+
+  const resistance = document.createElement("section");
+  resistance.className = "resistance-block";
+  resistance.append(makeSectionHeading("Résistance"));
+  const resistanceGrid = document.createElement("div");
+  resistanceGrid.className = "resistance-grid";
+  [
+    ["resistance-fire", "Feu"],
+    ["resistance-ice", "Glace"],
+    ["resistance-air", "Air"],
+    ["resistance-electric", "Élec."],
+    ["resistance-poison", "Poison"],
+    ["resistance-acid", "Acide"],
+    ["resistance-magic", "Magie"],
+    ["resistance-physical", "Phys."],
+    ["resistance-fear", "Peur"]
+  ].forEach(([key, label]) => {
+    const cell = document.createElement("label");
+    cell.className = "resistance-field";
+    cell.htmlFor = `${character.id}-${key}`;
+    const caption = document.createElement("span");
+    caption.textContent = label;
+    const colon = document.createElement("span");
+    colon.textContent = ":";
+    const input = document.createElement("input");
+    input.id = `${character.id}-${key}`;
+    input.name = key;
+    input.dataset.field = key;
+    input.setAttribute("aria-label", `Résistance ${label}`);
+    input.value = character.fields[key] ?? "";
+    bindFieldInput(input, key, character);
+    cell.append(caption, colon, input);
+    resistanceGrid.append(cell);
+  });
+  resistance.append(resistanceGrid);
+  sheet.append(resistance);
+
+  const stats = document.createElement("section");
+  stats.className = "stats-block";
+  stats.append(renderCharacterMatrix(character));
+  sheet.append(stats);
+
+  return sheet;
+}
+
+function makeSectionHeading(text) {
+  const heading = document.createElement("h3");
+  heading.className = "handwritten-heading";
+  heading.textContent = text;
+  return heading;
 }
 
 function renderTable(section, pageId, sectionIndex, character) {
@@ -339,6 +558,7 @@ function renderTable(section, pageId, sectionIndex, character) {
 function renderPage(pageId) {
   const page = pages.find((candidate) => candidate.id === pageId) ?? pages[0];
   currentPageId = page.id;
+  content.classList.toggle("is-character-page", page.layout === "character");
   for (const [index, button] of [...tabContainer.children].entries()) {
     button.setAttribute("aria-selected", String(pages[index].id === page.id));
   }
@@ -351,6 +571,12 @@ function renderPage(pageId) {
       ? "Créez un personnage pour commencer."
       : "Les données enregistrées sont illisibles. Elles n'ont pas été remplacées.";
     content.append(notice);
+    return;
+  }
+
+  if (page.layout === "character") {
+    content.append(renderCharacterSheet(character));
+    content.scrollTop = 0;
     return;
   }
 

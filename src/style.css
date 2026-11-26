@@ -199,6 +199,344 @@ button:disabled {
   scrollbar-width: thin;
 }
 
+.sheet-content.is-character-page {
+  padding: 10px 12px;
+  border-color: #d3d0c8;
+  border-radius: 2px;
+  background: #fdfcf8;
+  box-shadow: inset 0 0 18px rgb(70 64 54 / 5%);
+}
+
+.character-page {
+  min-width: 640px;
+  color: #242321;
+  background:
+    radial-gradient(ellipse at 18% 20%, rgb(90 84 70 / 3%), transparent 28%),
+    radial-gradient(ellipse at 78% 72%, rgb(90 84 70 / 3%), transparent 34%),
+    #fdfcf8;
+}
+
+.character-top {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 14px;
+}
+
+.identity-column,
+.character-wide-fields {
+  min-width: 0;
+}
+
+.line-field {
+  display: grid;
+  min-width: 0;
+  min-height: 24px;
+  grid-template-columns: 84px 10px minmax(0, 1fr);
+  align-items: end;
+  gap: 2px;
+  color: #272522;
+  font-family: "Segoe Print", "Comic Sans MS", cursive;
+  font-size: 13px;
+  font-style: italic;
+  line-height: 1;
+}
+
+.line-field > span:first-child {
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.line-colon {
+  text-align: center;
+}
+
+.line-field input {
+  width: 100%;
+  min-width: 0;
+  height: 19px;
+  padding: 0 2px 1px;
+  border: 0;
+  border-bottom: 1px solid #474541;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  color: #22211f;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-size: 12px;
+  font-style: normal;
+}
+
+.line-field input:focus {
+  border-bottom: 2px solid #794f39;
+  box-shadow: none;
+}
+
+.line-field[aria-label] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.line-field[aria-label] input {
+  grid-column: 1;
+}
+
+.character-wide-fields {
+  margin-top: 1px;
+}
+
+.character-wide-fields .line-field {
+  grid-template-columns: 84px 10px minmax(0, 1fr);
+}
+
+.character-middle {
+  display: grid;
+  grid-template-columns: 1.18fr 0.72fr 1.15fr 0.72fr 1.28fr;
+  align-items: center;
+  gap: 5px;
+  margin: 20px 2px 14px;
+}
+
+.character-middle > section {
+  min-width: 0;
+  align-self: stretch;
+}
+
+.handwritten-heading {
+  width: fit-content;
+  margin: 0 auto 6px;
+  padding: 0 3px 2px;
+  border-bottom: 1px solid #252422;
+  color: #252422;
+  font-family: "Segoe Print", "Comic Sans MS", cursive;
+  font-size: 16px;
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1.1;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.movement-block .line-field {
+  min-height: 21px;
+  grid-template-columns: 58px 8px minmax(0, 1fr);
+  font-size: 12px;
+}
+
+.movement-block .line-field input {
+  height: 17px;
+}
+
+.level-block,
+.hit-points-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.level-chip {
+  width: 54px;
+  min-height: 30px;
+  margin: 0 auto 3px;
+}
+
+.level-chip input {
+  height: 29px;
+  border: 1.4px solid #292826;
+  border-radius: 6px;
+  background: #fff;
+  text-align: center;
+}
+
+.level-box {
+  width: 100%;
+  max-width: 92px;
+  min-height: 58px;
+}
+
+.level-box input {
+  height: 58px;
+  border: 1.4px solid #292826;
+  border-radius: 11px;
+  background:
+    linear-gradient(to bottom, transparent 48%, #353431 49%, #353431 51%, transparent 52%),
+    #fff;
+  text-align: center;
+}
+
+.phoenix-crest {
+  display: grid;
+  min-height: 100px;
+  place-items: center;
+}
+
+.phoenix-crest img {
+  display: block;
+  width: min(100%, 112px);
+  max-height: 108px;
+  object-fit: contain;
+}
+
+.hp-maximum {
+  width: 40px;
+  min-height: 30px;
+  margin: 0 auto 3px;
+}
+
+.hp-maximum input {
+  height: 30px;
+  border: 1.4px solid #292826;
+  border-radius: 50% 50% 45% 45% / 25% 25% 60% 60%;
+  background: #fff;
+  text-align: center;
+}
+
+.hp-current {
+  width: 100%;
+  max-width: 92px;
+  min-height: 58px;
+}
+
+.hp-current input {
+  height: 58px;
+  border: 1.4px solid #292826;
+  border-radius: 11px;
+  background:
+    linear-gradient(to bottom, transparent 48%, #353431 49%, #353431 51%, transparent 52%),
+    #fff;
+  text-align: center;
+}
+
+.titles-block .line-field {
+  min-height: 29px;
+}
+
+.titles-block .line-field input {
+  height: 24px;
+}
+
+.physical-block {
+  margin-top: 10px;
+}
+
+.physical-block .handwritten-heading {
+  margin-bottom: 7px;
+}
+
+.physical-block .line-field {
+  min-height: 28px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.physical-block .line-field input {
+  height: 25px;
+}
+
+.resistance-block {
+  margin-top: 7px;
+}
+
+.resistance-grid {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.resistance-field {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: auto 8px minmax(0, 1fr);
+  align-items: end;
+  gap: 2px;
+  color: #272522;
+  font-family: "Segoe Print", "Comic Sans MS", cursive;
+  font-size: 11px;
+  font-style: italic;
+}
+
+.resistance-field > span:first-child {
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.resistance-field > span:nth-child(2) {
+  text-align: center;
+}
+
+.resistance-field input {
+  width: 100%;
+  min-width: 0;
+  height: 18px;
+  padding: 0 1px;
+  border: 0;
+  border-bottom: 1px solid #474541;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  text-align: center;
+}
+
+.resistance-field input:focus {
+  border-bottom: 2px solid #794f39;
+}
+
+.stats-block {
+  overflow-x: auto;
+  margin-top: 23px;
+}
+
+.stat-matrix {
+  display: grid;
+  min-width: 640px;
+  grid-template-columns: 54px repeat(14, minmax(0, 1fr));
+  align-items: stretch;
+}
+
+.stat-corner {
+  grid-column: 1;
+}
+
+.stat-heading {
+  padding: 0 1px 5px;
+  color: #252422;
+  font-family: "Segoe Print", "Comic Sans MS", cursive;
+  font-size: 11px;
+  font-style: italic;
+  text-align: center;
+}
+
+.stat-row-heading {
+  display: flex;
+  align-items: center;
+  padding-right: 4px;
+  color: #252422;
+  font-family: "Segoe Print", "Comic Sans MS", cursive;
+  font-size: 11px;
+  font-style: italic;
+  white-space: nowrap;
+}
+
+.stat-input {
+  width: 100%;
+  min-width: 0;
+  height: 31px;
+  margin: 0 0 -1px -1px;
+  padding: 0 2px;
+  border: 1px solid #272624;
+  border-radius: 0;
+  outline: none;
+  background: rgb(255 255 255 / 62%);
+  color: #22211f;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-size: 11px;
+  text-align: center;
+}
+
+.stat-input:focus {
+  position: relative;
+  z-index: 1;
+  border-color: #794f39;
+  box-shadow: inset 0 0 0 1px #794f39;
+}
+
 .page-heading {
   margin-bottom: 16px;
   padding-bottom: 12px;
@@ -402,5 +740,9 @@ button:disabled {
 
   .sheet-content {
     padding: 11px;
+  }
+
+  .sheet-content.is-character-page {
+    padding: 8px;
   }
 }
