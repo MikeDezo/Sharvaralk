@@ -654,7 +654,7 @@ function renderCharacterSheet(character) {
   const rightFields = [
     ["age", "Âge"],
     ["alignment", "Alignement"],
-    ["animalized", "Animalisé"],
+    ["hostile", "Animosité"],
     ["ph", "P.H."],
     ["astral-sign", "Signe Astral"],
     ["faith", "Dieux"],
