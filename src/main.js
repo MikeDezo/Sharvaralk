@@ -93,15 +93,9 @@ const pages = [
   },
   {
     id: "spellbook-one",
-    title: "Grimoire I",
+    title: "Grimoire",
     subtitle: "Sorts & formules",
     sections: Array.from({ length: 6 }, (_, index) => spellSection(index + 1))
-  },
-  {
-    id: "spellbook-two",
-    title: "Grimoire II",
-    subtitle: "Sorts & formules — suite",
-    sections: Array.from({ length: 6 }, (_, index) => spellSection(index + 7))
   }
 ];
 
