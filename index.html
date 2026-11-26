@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#211c18" />
+    <title>Fiche Old School</title>
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">✦</span>
+          <div>
+            <p class="eyebrow">Chroniques &amp; aventures</p>
+            <h1>Fiche <em>Old School</em></h1>
+          </div>
+        </div>
+        <div class="character-tools">
+          <label class="sr-only" for="character-select">Personnage actif</label>
+          <select id="character-select" aria-label="Personnage actif"></select>
+          <button id="add-character" class="button button-primary" type="button">＋ Nouveau</button>
+          <button id="delete-character" class="icon-button" type="button" aria-label="Supprimer le personnage" title="Supprimer ce personnage">×</button>
+        </div>
+      </header>
+
+      <nav id="page-tabs" class="page-tabs" role="tablist" aria-label="Pages de la fiche"></nav>
+
+      <section id="sheet-content" class="sheet-content" aria-live="polite"></section>
+
+      <footer class="statusbar">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="save-status" role="status">Prêt</span>
+        <span class="status-note">Sauvegarde locale automatique</span>
+      </footer>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
