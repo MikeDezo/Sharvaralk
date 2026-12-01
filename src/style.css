@@ -68,12 +68,20 @@ html[data-owlbear="true"] .app-shell {
   user-select: none;
 }
 
+.page-resize-controls {
+  position: fixed;
+  z-index: 1000;
+  inset: 0 var(--page-scrollbar-width, 0px) var(--page-scrollbar-height, 0px) 0;
+  pointer-events: none;
+}
+
 .page-resize-handle {
   position: absolute;
-  z-index: 5;
+  z-index: 1;
   border: 0;
   padding: 0;
   background: transparent;
+  pointer-events: auto;
   touch-action: none;
 }
 

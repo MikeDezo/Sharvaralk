@@ -368,10 +368,16 @@ async function setPopoverSize(width, height, axes) {
   await Promise.all(updates);
 }
 
+function updateResizeControlInsets() {
+  const root = document.documentElement;
+  root.style.setProperty("--page-scrollbar-width", `${Math.max(0, window.innerWidth - root.clientWidth)}px`);
+  root.style.setProperty("--page-scrollbar-height", `${Math.max(0, window.innerHeight - root.clientHeight)}px`);
+}
+
 function installPageResize() {
   if (!OBR.isAvailable) return;
 
-  for (const handle of appShell.querySelectorAll(".page-resize-handle")) {
+  for (const handle of document.querySelectorAll(".page-resize-handle")) {
     const axes = handle.dataset.resize;
 
     handle.addEventListener("pointerdown", async (event) => {
@@ -1147,6 +1153,7 @@ document.querySelector("#delete-character").addEventListener("click", async () =
 
 async function initializeStorage() {
   document.documentElement.dataset.owlbear = String(OBR.isAvailable);
+  updateResizeControlInsets();
   if (OBR.isAvailable) {
     storageMode = "d1";
     showStatus("Chargement des fiches depuis D1…");
@@ -1200,5 +1207,7 @@ async function initializeStorage() {
 
 installPageResize();
 observeSheetScale();
+updateResizeControlInsets();
+window.addEventListener("resize", updateResizeControlInsets);
 showStatus("Chargement des fiches…");
 OBR.onReady(() => { void initializeStorage(); });
