@@ -385,20 +385,39 @@ button:disabled {
   text-align: center;
 }
 
-.level-box {
+.level-box,
+.hp-current {
   width: 100%;
   max-width: 92px;
-  min-height: 58px;
-}
-
-.level-box input {
   height: 58px;
+  display: grid;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  overflow: hidden;
   border: 1.4px solid #70505a;
   border-radius: 11px;
-  background:
-    linear-gradient(to bottom, transparent 48%, #70505a 49%, #70505a 51%, transparent 52%),
-    var(--field);
+  background: var(--field);
+}
+
+.split-value-box .line-field {
+  min-height: 0;
+  align-items: stretch;
+}
+
+.split-value-box .line-field + .line-field {
+  border-top: 1.4px solid #70505a;
+}
+
+.split-value-box .line-field input {
+  height: 100%;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
   text-align: center;
+}
+
+.split-value-box .line-field input:focus {
+  border: 0;
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .level-block input[type="number"] {
@@ -437,22 +456,6 @@ button:disabled {
   border: 1.4px solid #70505a;
   border-radius: 50% 50% 45% 45% / 25% 25% 60% 60%;
   background: var(--field);
-  text-align: center;
-}
-
-.hp-current {
-  width: 100%;
-  max-width: 92px;
-  min-height: 58px;
-}
-
-.hp-current input {
-  height: 58px;
-  border: 1.4px solid #70505a;
-  border-radius: 11px;
-  background:
-    linear-gradient(to bottom, transparent 48%, #70505a 49%, #70505a 51%, transparent 52%),
-    var(--field);
   text-align: center;
 }
 

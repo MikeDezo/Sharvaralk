@@ -702,7 +702,12 @@ function renderCharacterSheet(character) {
   levels.className = "level-block";
   levels.append(makeSectionHeading("Niveaux"));
   const levelInput = renderLineField(character, "level", "Niveau", { hiddenLabel: true, type: "number", className: "level-chip" });
-  const experienceInput = renderLineField(character, "experience", "Expérience", { hiddenLabel: true, type: "number", className: "level-box" });
+  const experienceInput = document.createElement("div");
+  experienceInput.className = "level-box split-value-box";
+  experienceInput.append(
+    renderLineField(character, "experience", "Expérience actuelle", { hiddenLabel: true, type: "number", className: "split-value" }),
+    renderLineField(character, "experience-next-level", "Expérience nécessaire pour le niveau suivant", { hiddenLabel: true, type: "number", className: "split-value" })
+  );
   levels.append(levelInput, experienceInput);
   middle.append(levels);
 
@@ -718,16 +723,17 @@ function renderCharacterSheet(character) {
   const hitPoints = document.createElement("section");
   hitPoints.className = "hit-points-block";
   hitPoints.append(makeSectionHeading("P.V."));
-  hitPoints.append(
-    renderLineField(character, "hit-points", "Points de vie maximum", {
-      hiddenLabel: true,
-      className: "hp-maximum"
-    }),
-    renderLineField(character, "current-hp", "Points de vie actuels", {
-      hiddenLabel: true,
-      className: "hp-current"
-    })
+  hitPoints.append(renderLineField(character, "hit-points", "Points de vie maximum", {
+    hiddenLabel: true,
+    className: "hp-maximum"
+  }));
+  const hpValues = document.createElement("div");
+  hpValues.className = "hp-current split-value-box";
+  hpValues.append(
+    renderLineField(character, "current-hp", "Points de vie actuels", { hiddenLabel: true, className: "split-value" }),
+    renderLineField(character, "hit-points-total", "Points de vie totaux", { hiddenLabel: true, className: "split-value" })
   );
+  hitPoints.append(hpValues);
   middle.append(hitPoints);
 
   const titles = document.createElement("section");
