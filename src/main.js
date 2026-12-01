@@ -84,20 +84,24 @@ const pages = [
     id: "talents",
     title: "Talents",
     subtitle: "Descriptions & règles",
-    sections: Array.from({ length: 8 }, (_, index) => ({
-      title: `Talent ${index + 1}`,
-      fields: [
-        [`talent-${index + 1}-name`, "Nom du talent", "text"],
-        [`talent-${index + 1}-rank`, "Rang", "text"],
-        [`talent-${index + 1}-description`, "Description / effets", "textarea", "large"]
-      ]
-    }))
+    dynamicCollection: {
+      prefix: "talent",
+      defaultCount: 8,
+      minimumInferredCount: 8,
+      createSection: talentSection,
+      addLabel: "＋ Ajouter un talent"
+    }
   },
   {
     id: "spellbook-one",
     title: "Grimoire",
     subtitle: "Sorts & formules",
-    spellbook: true
+    dynamicCollection: {
+      prefix: "spell",
+      defaultCount: 2,
+      createSection: spellSection,
+      addLabel: "＋ Ajouter un sort"
+    }
   }
 ];
 
@@ -115,15 +119,54 @@ function spellSection(number) {
   };
 }
 
-function getSpellCount(character) {
-  const savedCount = Number(character.fields["spell-count"]);
+function talentSection(number) {
+  return {
+    title: `Talent ${number}`,
+    fields: [
+      [`talent-${number}-name`, "Nom du talent", "text"],
+      [`talent-${number}-description`, "Description / effets", "textarea", "large"]
+    ]
+  };
+}
+
+function getDynamicCollectionCount(character, collection) {
+  const countKey = `${collection.prefix}-count`;
+  const savedCount = Number(character.fields[countKey]);
   if (Number.isInteger(savedCount) && savedCount >= 0) return savedCount;
 
-  const existingSpellNumbers = Object.keys(character.fields)
-    .map((key) => key.match(/^spell-(\d+)-/))
+  const fieldPattern = new RegExp(`^${collection.prefix}-(\\d+)-`);
+  const existingNumbers = Object.keys(character.fields)
+    .map((key) => key.match(fieldPattern))
     .filter(Boolean)
     .map((match) => Number(match[1]));
-  return existingSpellNumbers.length > 0 ? Math.max(...existingSpellNumbers) : 2;
+  return existingNumbers.length > 0
+    ? Math.max(collection.minimumInferredCount ?? 0, ...existingNumbers)
+    : collection.defaultCount;
+}
+
+function removeDynamicCollectionItem(character, collection, number) {
+  const count = getDynamicCollectionCount(character, collection);
+  const fieldPattern = new RegExp(`^${collection.prefix}-(\\d+)-(.+)$`);
+  const fieldsByNumber = Object.keys(character.fields)
+    .map((key) => ({ key, match: key.match(fieldPattern) }))
+    .filter(({ match }) => match && Number(match[1]) >= number);
+  const suffixes = new Set(fieldsByNumber.map(({ match }) => match[2]));
+
+  for (let current = number; current < count; current += 1) {
+    for (const suffix of suffixes) {
+      const currentKey = `${collection.prefix}-${current}-${suffix}`;
+      const nextKey = `${collection.prefix}-${current + 1}-${suffix}`;
+      if (Object.hasOwn(character.fields, nextKey)) {
+        character.fields[currentKey] = character.fields[nextKey];
+      } else {
+        delete character.fields[currentKey];
+      }
+    }
+  }
+  for (const { key, match } of fieldsByNumber) {
+    if (Number(match[1]) === count) delete character.fields[key];
+  }
+  character.fields[`${collection.prefix}-count`] = String(count - 1);
 }
 
 function newCharacter() {
@@ -1015,47 +1058,29 @@ function renderPage(pageId) {
   content.append(heading);
 
   const sectionList = document.createElement("div");
-  sectionList.className = `section-list${page.spellbook ? " section-list-spellbook" : ""}`;
-  const sections = page.spellbook
-    ? Array.from({ length: getSpellCount(character) }, (_, index) => spellSection(index + 1))
+  sectionList.className = `section-list${page.dynamicCollection ? " section-list-dynamic" : ""}`;
+  const sections = page.dynamicCollection
+    ? Array.from(
+      { length: getDynamicCollectionCount(character, page.dynamicCollection) },
+      (_, index) => page.dynamicCollection.createSection(index + 1)
+    )
     : page.sections;
   for (const [index, section] of sections.entries()) {
     const card = document.createElement("section");
     card.className = "sheet-card";
-    if (page.spellbook) {
+    if (page.dynamicCollection) {
       const cardHeading = document.createElement("div");
-      cardHeading.className = "spell-card-heading";
+      cardHeading.className = "dynamic-card-heading";
       const title = document.createElement("h3");
       title.textContent = section.title;
       const deleteButton = document.createElement("button");
-      deleteButton.className = "spell-delete-button";
+      deleteButton.className = "dynamic-card-delete";
       deleteButton.type = "button";
       deleteButton.textContent = "×";
       deleteButton.setAttribute("aria-label", `Supprimer ${section.title.toLowerCase()}`);
       deleteButton.title = `Supprimer ${section.title.toLowerCase()}`;
       deleteButton.addEventListener("click", () => {
-        const spellNumber = index + 1;
-        const spellCount = getSpellCount(character);
-        const fieldsByNumber = Object.keys(character.fields)
-          .map((key) => ({ key, match: key.match(/^spell-(\d+)-(.+)$/) }))
-          .filter(({ match }) => match && Number(match[1]) >= spellNumber);
-        const suffixes = new Set(fieldsByNumber.map(({ match }) => match[2]));
-
-        for (let number = spellNumber; number < spellCount; number += 1) {
-          for (const suffix of suffixes) {
-            const currentKey = `spell-${number}-${suffix}`;
-            const nextKey = `spell-${number + 1}-${suffix}`;
-            if (Object.hasOwn(character.fields, nextKey)) {
-              character.fields[currentKey] = character.fields[nextKey];
-            } else {
-              delete character.fields[currentKey];
-            }
-          }
-        }
-        for (const { key, match } of fieldsByNumber) {
-          if (Number(match[1]) === spellCount) delete character.fields[key];
-        }
-        character.fields["spell-count"] = String(spellCount - 1);
+        removeDynamicCollectionItem(character, page.dynamicCollection, index + 1);
         saveState(character);
         renderPage(page.id);
       });
@@ -1076,17 +1101,19 @@ function renderPage(pageId) {
     sectionList.append(card);
   }
   content.append(sectionList);
-  if (page.spellbook) {
-    const addSpellButton = document.createElement("button");
-    addSpellButton.className = "spell-add-button";
-    addSpellButton.type = "button";
-    addSpellButton.textContent = "＋ Ajouter un sort";
-    addSpellButton.addEventListener("click", () => {
-      character.fields["spell-count"] = String(getSpellCount(character) + 1);
+  if (page.dynamicCollection) {
+    const addButton = document.createElement("button");
+    addButton.className = "dynamic-card-add";
+    addButton.type = "button";
+    addButton.textContent = page.dynamicCollection.addLabel;
+    addButton.addEventListener("click", () => {
+      character.fields[`${page.dynamicCollection.prefix}-count`] = String(
+        getDynamicCollectionCount(character, page.dynamicCollection) + 1
+      );
       saveState(character);
       renderPage(page.id);
     });
-    content.append(addSpellButton);
+    content.append(addButton);
   }
   content.scrollTop = 0;
 }

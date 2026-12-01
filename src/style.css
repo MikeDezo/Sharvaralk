@@ -728,7 +728,7 @@ button:disabled {
   gap: 12px;
 }
 
-.section-list-spellbook {
+.section-list-dynamic {
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -740,7 +740,7 @@ button:disabled {
   background: rgb(255 255 255 / 2%);
 }
 
-.spell-card-heading {
+.dynamic-card-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -748,11 +748,11 @@ button:disabled {
   margin-bottom: 10px;
 }
 
-.spell-card-heading h3 {
+.dynamic-card-heading h3 {
   margin: 0;
 }
 
-.spell-delete-button {
+.dynamic-card-delete {
   display: grid;
   width: 30px;
   height: 30px;
@@ -766,12 +766,12 @@ button:disabled {
   line-height: 1;
 }
 
-.spell-delete-button:hover {
+.dynamic-card-delete:hover {
   border-color: #b54b61;
   color: var(--accent-light);
 }
 
-.spell-add-button {
+.dynamic-card-add {
   height: 36px;
   margin-top: 12px;
   padding: 0 12px;
@@ -782,7 +782,7 @@ button:disabled {
   font-weight: 600;
 }
 
-.spell-add-button:hover {
+.dynamic-card-add:hover {
   background: #c13954;
 }
 
