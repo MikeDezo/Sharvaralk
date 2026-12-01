@@ -3,7 +3,9 @@ import "./style.css";
 
 const STORAGE_KEY = "sharvaralk.old-school.characters.v1";
 const ACTIVE_KEY = "sharvaralk.old-school.active-character.v1";
+const ROLL_HISTORY_KEY = "sharvaralk.old-school.roll-history.v1";
 const DICE_PLUS_SOURCE = "sharvaralk-old-school-sheet";
+const ROLL_HISTORY_PAGE_ID = "roll-history";
 const MIN_POPOVER_WIDTH = 760;
 const MIN_POPOVER_HEIGHT = 780;
 const STAT_COLUMNS = ["C.C.", "C.T.", "FOR", "END", "ATT", "AGI", "P.V.", "SAG", "INI", "INT", "S.F.", "F.M.", "C.D.", "Soc."];
@@ -378,8 +380,10 @@ let storageReady = false;
 let storageMode = "local";
 let playerId = "";
 let roomId = "";
-let isGM = true;
+let isGM = false;
 let statRollTarget = "everyone";
+let rollHistory = [];
+let rollHistoryLoadError = "";
 let roomPlayers = [];
 let saveTimer;
 const pendingCharacters = new Map();
@@ -710,17 +714,22 @@ function renderAssignmentControl() {
 
 function renderTabs(selectedPage = pages[0].id) {
   tabContainer.replaceChildren();
-  tabContainer.hidden = visibleCharacters().length === 0;
-  for (const page of pages) {
+  tabContainer.hidden = visibleCharacters().length === 0 && !isGM;
+  const addTab = (pageId, title) => {
     const button = document.createElement("button");
     button.className = "page-tab";
     button.type = "button";
-    button.textContent = page.title;
+    button.textContent = title;
+    button.dataset.pageId = pageId;
     button.setAttribute("role", "tab");
-    button.setAttribute("aria-selected", String(page.id === selectedPage));
-    button.addEventListener("click", () => renderPage(page.id));
+    button.setAttribute("aria-selected", String(pageId === selectedPage));
+    button.addEventListener("click", () => renderPage(pageId));
     tabContainer.append(button);
+  };
+  for (const page of pages) {
+    addTab(page.id, page.title);
   }
+  if (isGM) addTab(ROLL_HISTORY_PAGE_ID, "Historique des jets");
 }
 
 function renderField(field, character) {
@@ -849,6 +858,60 @@ function getStatRollOutcome(roll, total) {
   return { label: "Critique", className: "is-critical", variant: "INFO" };
 }
 
+function getRollHistoryStorageKey() {
+  return `${ROLL_HISTORY_KEY}.${roomId}`;
+}
+
+function isValidRollHistoryEntry(entry) {
+  return entry &&
+    typeof entry === "object" &&
+    typeof entry.id === "string" &&
+    Number.isFinite(entry.timestamp) &&
+    typeof entry.playerName === "string" &&
+    Number.isInteger(entry.columnIndex) &&
+    entry.columnIndex >= 0 &&
+    entry.columnIndex < STAT_COLUMNS.length &&
+    Number.isFinite(entry.total) &&
+    Number.isInteger(entry.roll) &&
+    entry.roll >= 1 &&
+    entry.roll <= 100 &&
+    ["Succès", "Échec", "Critique", "Échec critique"].includes(entry.outcome) &&
+    ["everyone", "gm_only", "self"].includes(entry.rollTarget);
+}
+
+function loadRollHistory() {
+  if (!isGM || !roomId) return [];
+  try {
+    const saved = localStorage.getItem(getRollHistoryStorageKey());
+    if (saved === null) return [];
+    const parsed = JSON.parse(saved);
+    if (!Array.isArray(parsed) || !parsed.every(isValidRollHistoryEntry)) {
+      throw new Error("Les données de l'historique des jets ne sont pas valides.");
+    }
+    return parsed;
+  } catch (error) {
+    rollHistoryLoadError = `Impossible de charger l'historique des jets : ${error.message}`;
+    return [];
+  }
+}
+
+function saveRollHistory() {
+  try {
+    localStorage.setItem(getRollHistoryStorageKey(), JSON.stringify(rollHistory));
+    return true;
+  } catch (error) {
+    showStatus(`Impossible d'enregistrer l'historique des jets : ${error.message}`, true);
+    return false;
+  }
+}
+
+function recordRollHistoryEntry(entry) {
+  if (!isGM || rollHistory.some((roll) => roll.id === entry.id)) return;
+  rollHistory.unshift(entry);
+  saveRollHistory();
+  if (currentPageId === ROLL_HISTORY_PAGE_ID) renderPage(ROLL_HISTORY_PAGE_ID);
+}
+
 function showStatRollNotification(data) {
   if (!data || typeof data !== "object" || typeof data.rollId !== "string") return;
   const [type, columnIndexValue, totalValue, requestId] = data.rollId.split(":");
@@ -876,9 +939,91 @@ function showStatRollNotification(data) {
 
   const outcome = getStatRollOutcome(roll, total);
   const message = `${STAT_COLUMNS[columnIndex]} : D100 ${roll} contre Total ${total} — ${outcome.label}`;
+  recordRollHistoryEntry({
+    id: data.rollId,
+    timestamp: Number.isFinite(data.timestamp) ? data.timestamp : Date.now(),
+    playerName: typeof data.playerName === "string" ? data.playerName : "Joueur inconnu",
+    columnIndex,
+    total,
+    roll,
+    outcome: outcome.label,
+    rollTarget: data.rollTarget
+  });
   void OBR.notification.show(message, outcome.variant).catch((error) => {
     showStatus(`Résultat obtenu, mais notification Owlbear impossible : ${error.message}`, true);
   });
+}
+
+function renderRollHistoryPage() {
+  const toolbar = document.createElement("div");
+  toolbar.className = "roll-history-toolbar";
+  const heading = document.createElement("h2");
+  heading.textContent = "Historique des jets";
+  const clearButton = document.createElement("button");
+  clearButton.className = "roll-history-clear";
+  clearButton.type = "button";
+  clearButton.textContent = "Effacer l'historique";
+  clearButton.addEventListener("click", () => {
+    rollHistory = [];
+    const saved = saveRollHistory();
+    renderPage(ROLL_HISTORY_PAGE_ID);
+    if (saved) showStatus("Historique des jets effacé");
+  });
+  toolbar.append(heading, clearButton);
+  content.append(toolbar);
+
+  if (rollHistory.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "empty-state";
+    empty.textContent = "Aucun jet de caractéristique enregistré.";
+    content.append(empty);
+    return;
+  }
+
+  const wrapper = document.createElement("div");
+  wrapper.className = "roll-history-table-wrapper";
+  const table = document.createElement("table");
+  table.className = "roll-history-table";
+  const headers = ["Date", "Joueur", "Caractéristique", "D100", "Total", "Résultat", "Visibilité"];
+  const thead = document.createElement("thead");
+  const headerRow = document.createElement("tr");
+  for (const header of headers) {
+    const cell = document.createElement("th");
+    cell.scope = "col";
+    cell.textContent = header;
+    headerRow.append(cell);
+  }
+  thead.append(headerRow);
+  table.append(thead);
+
+  const targetLabels = {
+    everyone: "Tout le monde",
+    gm_only: "MJ uniquement",
+    self: "Caché (moi seul)"
+  };
+  const tbody = document.createElement("tbody");
+  for (const roll of rollHistory) {
+    const row = document.createElement("tr");
+    const values = [
+      new Date(roll.timestamp).toLocaleString("fr-FR"),
+      roll.playerName,
+      STAT_COLUMNS[roll.columnIndex],
+      String(roll.roll),
+      String(roll.total),
+      roll.outcome,
+      targetLabels[roll.rollTarget]
+    ];
+    for (const [index, value] of values.entries()) {
+      const cell = document.createElement("td");
+      cell.textContent = value;
+      if (index === 5) cell.className = `roll-history-result ${getStatRollOutcome(roll.roll, roll.total).className}`;
+      row.append(cell);
+    }
+    tbody.append(row);
+  }
+  table.append(tbody);
+  wrapper.append(table);
+  content.append(wrapper);
 }
 
 async function rollStatCheck(input, column, columnIndex, resultOutput, rollTarget) {
@@ -1267,13 +1412,20 @@ function renderTable(section, pageId, sectionIndex, character) {
 }
 
 function renderPage(pageId) {
-  const page = pages.find((candidate) => candidate.id === pageId) ?? pages[0];
-  currentPageId = page.id;
-  content.classList.toggle("is-character-page", page.layout === "character");
-  for (const [index, button] of [...tabContainer.children].entries()) {
-    button.setAttribute("aria-selected", String(pages[index].id === page.id));
+  const isRollHistoryPage = pageId === ROLL_HISTORY_PAGE_ID && isGM;
+  const page = isRollHistoryPage ? null : pages.find((candidate) => candidate.id === pageId) ?? pages[0];
+  currentPageId = isRollHistoryPage ? ROLL_HISTORY_PAGE_ID : page.id;
+  content.classList.toggle("is-character-page", !isRollHistoryPage && page.layout === "character");
+  for (const button of tabContainer.children) {
+    button.setAttribute("aria-selected", String(button.dataset.pageId === currentPageId));
   }
   content.replaceChildren();
+  if (isRollHistoryPage) {
+    renderRollHistoryPage();
+    content.scrollTop = 0;
+    return;
+  }
+
   const character = activeCharacter();
   if (!character) {
     const notice = document.createElement("div");
@@ -1432,6 +1584,7 @@ async function initializeStorage() {
       playerId = await OBR.player.getId();
       roomId = OBR.room.id;
       isGM = await OBR.player.getRole() === "GM";
+      rollHistory = loadRollHistory();
       roomPlayers = await OBR.party.getPlayers();
       const loaded = await loadD1State(roomId, playerId, isGM);
       state = { activeId: loaded.activeId, characters: loaded.characters };
@@ -1439,6 +1592,8 @@ async function initializeStorage() {
       document.querySelector(".status-note").textContent = "Stockage cloud D1";
       if (loaded.migrationWarning) {
         showStatus(`Fiches D1 chargées, mais certaines données locales n'ont pas pu être migrées : ${loaded.migrationWarning.message}`, true);
+      } else if (rollHistoryLoadError) {
+        showStatus(`Fiches chargées depuis D1. ${rollHistoryLoadError}`, true);
       } else {
         showStatus("Fiches chargées depuis D1");
       }

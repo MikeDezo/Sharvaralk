@@ -692,7 +692,8 @@ button:disabled {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .stat-roll-result.is-critical-failure {
+  .stat-roll-result.is-critical-failure,
+  .roll-history-result.is-critical-failure {
     animation: none;
   }
 }
@@ -778,6 +779,94 @@ button:disabled {
   font-family: Georgia, "Times New Roman", serif;
   font-size: 24px;
   font-weight: 600;
+}
+
+.roll-history-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.roll-history-toolbar h2 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.roll-history-clear {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.roll-history-clear:hover {
+  border-color: var(--accent-light);
+  color: var(--accent-light);
+}
+
+.roll-history-table-wrapper {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.roll-history-table {
+  width: 100%;
+  min-width: 700px;
+  border-collapse: collapse;
+  font-size: 12px;
+  text-align: left;
+}
+
+.roll-history-table th,
+.roll-history-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.roll-history-table th {
+  background: var(--surface-raised);
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.roll-history-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.roll-history-table tbody tr:hover {
+  background: rgb(165 34 60 / 7%);
+}
+
+.roll-history-result {
+  font-weight: 700;
+}
+
+.roll-history-result.is-success {
+  color: #50d890;
+}
+
+.roll-history-result.is-failure {
+  color: #ff626f;
+}
+
+.roll-history-result.is-critical {
+  color: #ff82c8;
+}
+
+.roll-history-result.is-critical-failure {
+  color: #ff334d;
+  animation: critical-failure-blink 750ms steps(2, start) infinite;
 }
 
 .section-list {
@@ -1016,6 +1105,11 @@ button:disabled {
 
   .section-list {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .roll-history-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
   .sheet-content {
