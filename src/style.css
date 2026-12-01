@@ -746,7 +746,9 @@ button:disabled {
 }
 
 .stat-input.is-total {
+  appearance: none;
   cursor: pointer;
+  user-select: none;
 }
 
 .stat-roll-visibility {

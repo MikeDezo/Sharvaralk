@@ -1026,18 +1026,19 @@ function renderRollHistoryPage() {
   content.append(wrapper);
 }
 
-async function rollStatCheck(input, column, columnIndex, resultOutput, rollTarget) {
-  if (input.dataset.rolling === "true") return;
-  const total = Number(input.value);
-  if (input.value.trim() === "" || !Number.isFinite(total)) {
+async function rollStatCheck(totalCell, column, columnIndex, resultOutput, rollTarget) {
+  if (totalCell.dataset.rolling === "true") return;
+  const totalText = totalCell.textContent.trim();
+  const total = Number(totalText);
+  if (totalText === "" || !Number.isFinite(total)) {
     const message = "Renseignez des valeurs numériques pour calculer le Total.";
     setRollResult(resultOutput, message);
     showStatus(message, true);
     return;
   }
 
-  input.dataset.rolling = "true";
-  input.setAttribute("aria-busy", "true");
+  totalCell.dataset.rolling = "true";
+  totalCell.setAttribute("aria-busy", "true");
   setRollResult(resultOutput, "Jet D100 en cours…");
   try {
     if (!OBR.isAvailable) throw new Error("Les jets Dice+ sont disponibles dans Owlbear Rodeo uniquement.");
@@ -1064,7 +1065,7 @@ async function rollStatCheck(input, column, columnIndex, resultOutput, rollTarge
     }
 
     const outcome = getStatRollOutcome(roll, total);
-    input.title = `Dernier jet : ${roll} contre ${total} — ${outcome.label}. Cliquer pour relancer.`;
+    totalCell.title = `Dernier jet : ${roll} contre ${total} — ${outcome.label}. Cliquer pour relancer.`;
     const message = `${column} : D100 ${roll} contre Total ${total} — ${outcome.label}`;
     setRollResult(resultOutput, message, outcome.className);
     showStatus(message);
@@ -1073,8 +1074,8 @@ async function rollStatCheck(input, column, columnIndex, resultOutput, rollTarge
     setRollResult(resultOutput, message);
     showStatus(message, true);
   } finally {
-    delete input.dataset.rolling;
-    input.removeAttribute("aria-busy");
+    delete totalCell.dataset.rolling;
+    totalCell.removeAttribute("aria-busy");
   }
 }
 
@@ -1148,7 +1149,7 @@ function renderCharacterMatrix(character) {
         .map((_, rowIndex) => String(character.fields[`stats-${rowIndex}-${columnIndex}`] ?? "").trim())
         .filter((value) => value !== "");
       const numbers = values.map(Number);
-      input.value = values.length > 0 && numbers.every(Number.isFinite)
+      input.textContent = values.length > 0 && numbers.every(Number.isFinite)
         ? String(numbers.reduce((total, value) => total + value, 0))
         : "";
     });
@@ -1174,27 +1175,23 @@ function renderCharacterMatrix(character) {
 
     columns.forEach((column, columnIndex) => {
       const key = `stats-${rowIndex}-${columnIndex}`;
-      const input = document.createElement("input");
+      const isTotal = rowIndex === rows.length - 1;
+      const input = isTotal ? document.createElement("button") : document.createElement("input");
       input.className = "stat-input";
-      input.type = "text";
-      input.inputMode = "text";
       input.dataset.field = key;
-      input.setAttribute("aria-label", `${rowName}, ${column}`);
-      input.setAttribute("role", "cell");
-      if (rowIndex === rows.length - 1) {
-        input.readOnly = true;
+      if (isTotal) {
+        input.type = "button";
         input.classList.add("is-total");
         input.setAttribute("aria-label", `Total, ${column}; cliquer ou appuyer sur Entrée pour lancer un D100`);
         totalInputs.push(input);
         input.addEventListener("click", () => {
           void rollStatCheck(input, column, columnIndex, resultOutput, visibilitySelect.value);
         });
-        input.addEventListener("keydown", (event) => {
-          if (event.key !== "Enter" && event.key !== " ") return;
-          event.preventDefault();
-          void rollStatCheck(input, column, columnIndex, resultOutput, visibilitySelect.value);
-        });
       } else {
+        input.type = "text";
+        input.inputMode = "text";
+        input.setAttribute("aria-label", `${rowName}, ${column}`);
+        input.setAttribute("role", "cell");
         input.value = character.fields[key] ?? "";
         bindFieldInput(input, key, character);
         input.addEventListener("input", updateTotals);
