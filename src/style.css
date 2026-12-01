@@ -401,6 +401,18 @@ button:disabled {
   text-align: center;
 }
 
+.level-block input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+  text-align: center;
+}
+
+.level-block input[type="number"]::-webkit-inner-spin-button,
+.level-block input[type="number"]::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
 .phoenix-crest {
   display: grid;
   min-height: 100px;
