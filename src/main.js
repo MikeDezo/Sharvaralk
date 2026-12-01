@@ -782,6 +782,19 @@ function renderCharacterMatrix(character) {
   matrix.className = "stat-matrix";
   matrix.setAttribute("role", "table");
   matrix.setAttribute("aria-label", "Caractéristiques");
+  const totalInputs = [];
+
+  const updateTotals = () => {
+    totalInputs.forEach((input, columnIndex) => {
+      const values = rows.slice(0, -1)
+        .map((_, rowIndex) => String(character.fields[`stats-${rowIndex}-${columnIndex}`] ?? "").trim())
+        .filter((value) => value !== "");
+      const numbers = values.map(Number);
+      input.value = values.length > 0 && numbers.every(Number.isFinite)
+        ? String(numbers.reduce((total, value) => total + value, 0))
+        : "";
+    });
+  };
 
   const corner = document.createElement("span");
   corner.className = "stat-corner";
@@ -810,11 +823,18 @@ function renderCharacterMatrix(character) {
       input.dataset.field = key;
       input.setAttribute("aria-label", `${rowName}, ${column}`);
       input.setAttribute("role", "cell");
-      input.value = character.fields[key] ?? "";
-      bindFieldInput(input, key, character);
+      if (rowIndex === rows.length - 1) {
+        input.readOnly = true;
+        totalInputs.push(input);
+      } else {
+        input.value = character.fields[key] ?? "";
+        bindFieldInput(input, key, character);
+        input.addEventListener("input", updateTotals);
+      }
       matrix.append(input);
     });
   });
+  updateTotals();
   return matrix;
 }
 
