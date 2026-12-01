@@ -6,6 +6,7 @@ const ACTIVE_KEY = "sharvaralk.old-school.active-character.v1";
 const DICE_PLUS_SOURCE = "sharvaralk-old-school-sheet";
 const MIN_POPOVER_WIDTH = 760;
 const MIN_POPOVER_HEIGHT = 780;
+const STAT_COLUMNS = ["C.C.", "C.T.", "FOR", "END", "ATT", "AGI", "P.V.", "SAG", "INI", "INT", "S.F.", "F.M.", "C.D.", "Soc."];
 const pages = [
   {
     id: "identity",
@@ -378,6 +379,7 @@ let storageMode = "local";
 let playerId = "";
 let roomId = "";
 let isGM = true;
+let statRollTarget = "everyone";
 let roomPlayers = [];
 let saveTimer;
 const pendingCharacters = new Map();
@@ -781,7 +783,22 @@ function checkDicePlusReady() {
   });
 }
 
-function requestDicePlusRoll(rollId, playerId, playerName) {
+function requestDicePlusRoll(rollId, playerId, playerName, rollTarget, receiveResult = true) {
+  const request = {
+    rollId,
+    playerId,
+    playerName,
+    rollTarget,
+    diceNotation: "1d100",
+    showResults: true,
+    timestamp: Date.now(),
+    source: DICE_PLUS_SOURCE
+  };
+  if (!receiveResult) {
+    return OBR.broadcast.sendMessage("dice-plus/roll-request", request, { destination: "ALL" })
+      .then(() => null);
+  }
+
   return new Promise((resolve, reject) => {
     let settled = false;
     let unsubscribeResult = () => {};
@@ -813,16 +830,8 @@ function requestDicePlusRoll(rollId, playerId, playerName) {
       finish(new Error(String(data.error || "Dice+ could not complete the roll.")));
     });
     timeoutId = setTimeout(() => finish(new Error("Dice+ did not return a result in time.")), 30000);
-    void OBR.broadcast.sendMessage("dice-plus/roll-request", {
-      rollId,
-      playerId,
-      playerName,
-      rollTarget: "everyone",
-      diceNotation: "1d100",
-      showResults: true,
-      timestamp: Date.now(),
-      source: DICE_PLUS_SOURCE
-    }, { destination: "ALL" }).catch((error) => finish(error));
+    void OBR.broadcast.sendMessage("dice-plus/roll-request", request, { destination: "ALL" })
+      .catch((error) => finish(error));
   });
 }
 
@@ -833,7 +842,46 @@ function setRollResult(output, message, outcomeClass) {
   output.hidden = false;
 }
 
-async function rollStatCheck(input, column, resultOutput) {
+function getStatRollOutcome(roll, total) {
+  if (roll === 100) return { label: "Échec critique", className: "is-critical-failure", variant: "ERROR" };
+  if (roll < total) return { label: "Succès", className: "is-success", variant: "SUCCESS" };
+  if (roll > total) return { label: "Échec", className: "is-failure", variant: "ERROR" };
+  return { label: "Critique", className: "is-critical", variant: "INFO" };
+}
+
+function showStatRollNotification(data) {
+  if (!data || typeof data !== "object" || typeof data.rollId !== "string") return;
+  const [type, columnIndexValue, totalValue, requestId] = data.rollId.split(":");
+  const columnIndex = Number(columnIndexValue);
+  const total = Number(totalValue);
+  const roll = data.result?.totalValue;
+  if (
+    type !== "stat" ||
+    !requestId ||
+    !Number.isInteger(columnIndex) ||
+    columnIndex < 0 ||
+    columnIndex >= STAT_COLUMNS.length ||
+    !Number.isFinite(total) ||
+    !Number.isInteger(roll) ||
+    roll < 1 ||
+    roll > 100
+  ) {
+    return;
+  }
+
+  const visibleToPlayer = data.rollTarget === "everyone" ||
+    (data.rollTarget === "gm_only" && isGM) ||
+    (data.rollTarget === "self" && data.playerId === playerId);
+  if (!visibleToPlayer) return;
+
+  const outcome = getStatRollOutcome(roll, total);
+  const message = `${STAT_COLUMNS[columnIndex]} : D100 ${roll} contre Total ${total} — ${outcome.label}`;
+  void OBR.notification.show(message, outcome.variant).catch((error) => {
+    showStatus(`Résultat obtenu, mais notification Owlbear impossible : ${error.message}`, true);
+  });
+}
+
+async function rollStatCheck(input, column, columnIndex, resultOutput, rollTarget) {
   if (input.dataset.rolling === "true") return;
   const total = Number(input.value);
   if (input.value.trim() === "" || !Number.isFinite(total)) {
@@ -854,23 +902,27 @@ async function rollStatCheck(input, column, resultOutput) {
       OBR.player.getId(),
       OBR.player.getName()
     ]);
-    const roll = await requestDicePlusRoll(crypto.randomUUID(), playerId, playerName);
-    const outcome = roll === 100
-      ? { label: "Échec critique", className: "is-critical-failure", variant: "ERROR" }
-      : roll < total
-        ? { label: "Succès", className: "is-success", variant: "SUCCESS" }
-        : roll > total
-          ? { label: "Échec", className: "is-failure", variant: "ERROR" }
-          : { label: "Critique", className: "is-critical", variant: "INFO" };
+    const canSeeResult = rollTarget !== "gm_only" || isGM;
+    const rollId = `stat:${columnIndex}:${total}:${crypto.randomUUID()}`;
+    const roll = await requestDicePlusRoll(
+      rollId,
+      playerId,
+      playerName,
+      rollTarget,
+      canSeeResult
+    );
+    if (!canSeeResult) {
+      const message = "Jet D100 envoyé au MJ; résultat masqué.";
+      setRollResult(resultOutput, message);
+      showStatus(message);
+      return;
+    }
+
+    const outcome = getStatRollOutcome(roll, total);
     input.title = `Dernier jet : ${roll} contre ${total} — ${outcome.label}. Cliquer pour relancer.`;
     const message = `${column} : D100 ${roll} contre Total ${total} — ${outcome.label}`;
     setRollResult(resultOutput, message, outcome.className);
     showStatus(message);
-    try {
-      await OBR.notification.show(message, outcome.variant);
-    } catch (error) {
-      showStatus(`Résultat obtenu, mais notification Owlbear impossible : ${error.message}`, true);
-    }
   } catch (error) {
     const message = `Jet D100 impossible : ${error.message}`;
     setRollResult(resultOutput, message);
@@ -906,7 +958,7 @@ function renderLineField(character, key, label, options = {}) {
 }
 
 function renderCharacterMatrix(character) {
-  const columns = ["C.C.", "C.T.", "FOR", "END", "ATT", "AGI", "P.V.", "SAG", "INI", "INT", "S.F.", "F.M.", "C.D.", "Soc."];
+  const columns = STAT_COLUMNS;
   const rows = ["Norm.", "P.C.", "Mod.", "Bonus", "Total"];
   const container = document.createElement("div");
   container.className = "stat-matrix-container";
@@ -920,6 +972,26 @@ function renderCharacterMatrix(character) {
   resultOutput.className = "stat-roll-result";
   resultOutput.setAttribute("role", "status");
   resultOutput.hidden = true;
+  const visibilityLabel = document.createElement("label");
+  visibilityLabel.className = "stat-roll-visibility";
+  visibilityLabel.htmlFor = "stat-roll-target";
+  visibilityLabel.append(document.createTextNode("Visibilité des jets"));
+  const visibilitySelect = document.createElement("select");
+  visibilitySelect.id = "stat-roll-target";
+  visibilitySelect.setAttribute("aria-label", "Visibilité des jets de caractéristique");
+  [
+    ["everyone", "Tout le monde"],
+    ["gm_only", "MJ uniquement"],
+    ["self", "Caché (moi seul)"]
+  ].forEach(([value, label]) => {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    visibilitySelect.append(option);
+  });
+  visibilitySelect.value = statRollTarget;
+  visibilitySelect.addEventListener("change", () => { statRollTarget = visibilitySelect.value; });
+  visibilityLabel.append(visibilitySelect);
 
   const updateTotals = () => {
     resultOutput.textContent = "";
@@ -969,11 +1041,13 @@ function renderCharacterMatrix(character) {
         input.classList.add("is-total");
         input.setAttribute("aria-label", `Total, ${column}; cliquer ou appuyer sur Entrée pour lancer un D100`);
         totalInputs.push(input);
-        input.addEventListener("click", () => { void rollStatCheck(input, column, resultOutput); });
+        input.addEventListener("click", () => {
+          void rollStatCheck(input, column, columnIndex, resultOutput, visibilitySelect.value);
+        });
         input.addEventListener("keydown", (event) => {
           if (event.key !== "Enter" && event.key !== " ") return;
           event.preventDefault();
-          void rollStatCheck(input, column, resultOutput);
+          void rollStatCheck(input, column, columnIndex, resultOutput, visibilitySelect.value);
         });
       } else {
         input.value = character.fields[key] ?? "";
@@ -984,7 +1058,7 @@ function renderCharacterMatrix(character) {
     });
   });
   updateTotals();
-  container.append(matrix, resultOutput);
+  container.append(matrix, visibilityLabel, resultOutput);
   return container;
 }
 
@@ -1374,6 +1448,9 @@ async function initializeStorage() {
       });
       OBR.broadcast.onMessage("sharvaralk.characters", (event) => {
         if (event.data?.roomId === roomId) void refreshRoomState();
+      });
+      OBR.broadcast.onMessage(`${DICE_PLUS_SOURCE}/roll-result`, (event) => {
+        showStatRollNotification(event.data);
       });
       try {
         await OBR.broadcast.sendMessage("sharvaralk.characters", { roomId }, { destination: "REMOTE" });
