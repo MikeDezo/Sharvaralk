@@ -345,7 +345,80 @@ const characterSelect = document.querySelector("#character-select");
 const assignmentControl = document.querySelector("#assignment-control");
 const assignmentSelect = document.querySelector("#character-assignment");
 const saveStatus = document.querySelector("#save-status");
+const appShell = document.querySelector(".app-shell");
 let currentPageId = pages[0].id;
+
+function applyAppShellSize(width, height, left, axes) {
+  if (axes.includes("x")) {
+    const maxWidth = Math.max(320, document.documentElement.clientWidth + window.scrollX - left);
+    appShell.style.maxWidth = "none";
+    appShell.style.width = `${Math.max(320, Math.min(maxWidth, width))}px`;
+    appShell.style.marginLeft = `${left}px`;
+    appShell.style.marginRight = "0";
+  }
+  if (axes.includes("y")) {
+    appShell.style.height = `${Math.max(window.innerHeight, height)}px`;
+  }
+}
+
+function installPageResize() {
+  for (const handle of appShell.querySelectorAll(".page-resize-handle")) {
+    const axes = handle.dataset.resize;
+
+    handle.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      const bounds = appShell.getBoundingClientRect();
+      const initial = {
+        x: event.clientX + window.scrollX,
+        y: event.clientY + window.scrollY,
+        width: bounds.width,
+        height: bounds.height,
+        left: bounds.left + window.scrollX
+      };
+      handle.setPointerCapture(event.pointerId);
+      appShell.classList.add("is-resizing");
+
+      const onPointerMove = (moveEvent) => {
+        const x = moveEvent.clientX + window.scrollX;
+        const y = moveEvent.clientY + window.scrollY;
+        const width = initial.width + (axes.includes("x") ? x - initial.x : 0);
+        const height = initial.height + (axes.includes("y") ? y - initial.y : 0);
+        applyAppShellSize(width, height, initial.left, axes);
+      };
+      const onPointerUp = () => {
+        appShell.classList.remove("is-resizing");
+        window.removeEventListener("pointermove", onPointerMove);
+        window.removeEventListener("pointerup", onPointerUp);
+        window.removeEventListener("pointercancel", onPointerUp);
+      };
+
+      window.addEventListener("pointermove", onPointerMove);
+      window.addEventListener("pointerup", onPointerUp);
+      window.addEventListener("pointercancel", onPointerUp);
+    });
+
+    handle.addEventListener("keydown", (event) => {
+      const step = event.shiftKey ? 40 : 16;
+      let deltaX = 0;
+      let deltaY = 0;
+      if (axes.includes("x") && event.key === "ArrowRight") deltaX = step;
+      if (axes.includes("x") && event.key === "ArrowLeft") deltaX = -step;
+      if (axes.includes("y") && event.key === "ArrowDown") deltaY = step;
+      if (axes.includes("y") && event.key === "ArrowUp") deltaY = -step;
+      if (!deltaX && !deltaY) return;
+
+      event.preventDefault();
+      const bounds = appShell.getBoundingClientRect();
+      applyAppShellSize(
+        bounds.width + deltaX,
+        bounds.height + deltaY,
+        bounds.left + window.scrollX,
+        axes
+      );
+    });
+  }
+}
 
 function showStatus(message, error = false) {
   saveStatus.textContent = message;
@@ -1069,5 +1142,6 @@ async function initializeStorage() {
   renderPage(pages[0].id);
 }
 
+installPageResize();
 showStatus("Chargement des fiches…");
 OBR.onReady(() => { void initializeStorage(); });

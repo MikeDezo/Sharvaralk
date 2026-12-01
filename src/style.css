@@ -48,6 +48,95 @@ button {
   flex-direction: column;
   margin: 0 auto;
   padding: 18px 22px 12px;
+  position: relative;
+}
+
+.app-shell.is-resizing {
+  user-select: none;
+}
+
+.page-resize-handle {
+  position: absolute;
+  z-index: 5;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  touch-action: none;
+}
+
+.page-resize-handle:focus-visible {
+  outline: 2px solid var(--accent-light);
+  outline-offset: -2px;
+}
+
+.page-resize-handle-right {
+  top: 10px;
+  right: 0;
+  bottom: 10px;
+  width: 12px;
+  cursor: ew-resize;
+}
+
+.page-resize-handle-bottom {
+  right: 10px;
+  bottom: 0;
+  left: 10px;
+  height: 12px;
+  cursor: ns-resize;
+}
+
+.page-resize-handle-right::before,
+.page-resize-handle-bottom::before {
+  position: absolute;
+  content: "";
+  border-radius: 4px;
+  background: var(--line);
+  opacity: 0.65;
+  transition: background 120ms ease, opacity 120ms ease;
+}
+
+.page-resize-handle-right::before {
+  top: 45%;
+  right: 3px;
+  bottom: 45%;
+  left: 3px;
+}
+
+.page-resize-handle-bottom::before {
+  top: 3px;
+  right: 45%;
+  bottom: 3px;
+  left: 45%;
+}
+
+.page-resize-handle-right:hover::before,
+.page-resize-handle-bottom:hover::before {
+  background: var(--accent-light);
+  opacity: 1;
+}
+
+.page-resize-handle-corner {
+  right: 0;
+  bottom: 0;
+  width: 18px;
+  height: 18px;
+  cursor: nwse-resize;
+}
+
+.page-resize-handle-corner::before {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 9px;
+  height: 9px;
+  content: "";
+  background: repeating-linear-gradient(135deg, transparent 0 2px, var(--muted) 2px 3px);
+  opacity: 0.75;
+}
+
+.page-resize-handle-corner:hover::before {
+  background: repeating-linear-gradient(135deg, transparent 0 2px, var(--accent-light) 2px 3px);
+  opacity: 1;
 }
 
 .topbar {
