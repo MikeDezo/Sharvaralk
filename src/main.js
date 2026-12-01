@@ -3,6 +3,7 @@ import "./style.css";
 
 const STORAGE_KEY = "sharvaralk.old-school.characters.v1";
 const ACTIVE_KEY = "sharvaralk.old-school.active-character.v1";
+const DICE_PLUS_SOURCE = "sharvaralk-old-school-sheet";
 const MIN_POPOVER_WIDTH = 760;
 const MIN_POPOVER_HEIGHT = 780;
 const pages = [
@@ -751,6 +752,119 @@ function bindFieldInput(input, key, character) {
   });
 }
 
+function checkDicePlusReady() {
+  const requestId = crypto.randomUUID();
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let unsubscribe = () => {};
+    let timeoutId;
+    const finish = (ready, error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeoutId);
+      unsubscribe();
+      if (error) reject(error);
+      else resolve(ready);
+    };
+
+    unsubscribe = OBR.broadcast.onMessage("dice-plus/isReady", (event) => {
+      const data = event.data;
+      if (data && typeof data === "object" && data.requestId === requestId && data.ready === true) {
+        finish(true);
+      }
+    });
+    timeoutId = setTimeout(() => finish(false), 1000);
+    void OBR.broadcast.sendMessage("dice-plus/isReady", {
+      requestId,
+      timestamp: Date.now()
+    }, { destination: "ALL" }).catch((error) => finish(false, error));
+  });
+}
+
+function requestDicePlusRoll(rollId, playerId, playerName) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let unsubscribeResult = () => {};
+    let unsubscribeError = () => {};
+    let timeoutId;
+    const finish = (error, result) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeoutId);
+      unsubscribeResult();
+      unsubscribeError();
+      if (error) reject(error);
+      else resolve(result);
+    };
+
+    unsubscribeResult = OBR.broadcast.onMessage(`${DICE_PLUS_SOURCE}/roll-result`, (event) => {
+      const data = event.data;
+      if (!data || typeof data !== "object" || data.rollId !== rollId) return;
+      const totalValue = data.result?.totalValue;
+      if (!Number.isInteger(totalValue) || totalValue < 1 || totalValue > 100) {
+        finish(new Error("Dice+ returned an invalid D100 result."));
+        return;
+      }
+      finish(null, totalValue);
+    });
+    unsubscribeError = OBR.broadcast.onMessage(`${DICE_PLUS_SOURCE}/roll-error`, (event) => {
+      const data = event.data;
+      if (!data || typeof data !== "object" || data.rollId !== rollId || data.warning === true) return;
+      finish(new Error(String(data.error || "Dice+ could not complete the roll.")));
+    });
+    timeoutId = setTimeout(() => finish(new Error("Dice+ did not return a result in time.")), 30000);
+    void OBR.broadcast.sendMessage("dice-plus/roll-request", {
+      rollId,
+      playerId,
+      playerName,
+      rollTarget: "everyone",
+      diceNotation: "1d100",
+      showResults: true,
+      timestamp: Date.now(),
+      source: DICE_PLUS_SOURCE
+    }, { destination: "ALL" }).catch((error) => finish(error));
+  });
+}
+
+async function rollStatCheck(input, column, resultOutput) {
+  if (input.dataset.rolling === "true") return;
+  const total = Number(input.value);
+  if (input.value.trim() === "" || !Number.isFinite(total)) {
+    const message = "Renseignez des valeurs numériques pour calculer le Total.";
+    resultOutput.textContent = message;
+    resultOutput.hidden = false;
+    showStatus(message, true);
+    return;
+  }
+
+  input.dataset.rolling = "true";
+  input.setAttribute("aria-busy", "true");
+  resultOutput.textContent = "Jet D100 en cours…";
+  resultOutput.hidden = false;
+  try {
+    if (!OBR.isAvailable) throw new Error("Les jets Dice+ sont disponibles dans Owlbear Rodeo uniquement.");
+    if (!(await checkDicePlusReady())) throw new Error("Dice+ n'est pas chargé ou n'a pas répondu.");
+
+    const [playerId, playerName] = await Promise.all([
+      OBR.player.getId(),
+      OBR.player.getName()
+    ]);
+    const roll = await requestDicePlusRoll(crypto.randomUUID(), playerId, playerName);
+    const outcome = roll < total ? "Succès" : roll > total ? "Échec" : "Critique";
+    input.title = `Dernier jet : ${roll} contre ${total} — ${outcome}. Cliquer pour relancer.`;
+    const message = `${column} : D100 ${roll} contre Total ${total} — ${outcome}`;
+    resultOutput.textContent = message;
+    showStatus(message);
+  } catch (error) {
+    const message = `Jet D100 impossible : ${error.message}`;
+    resultOutput.textContent = message;
+    showStatus(message, true);
+  } finally {
+    delete input.dataset.rolling;
+    input.removeAttribute("aria-busy");
+  }
+}
+
 function renderLineField(character, key, label, options = {}) {
   const wrapper = document.createElement("label");
   wrapper.className = `line-field${options.className ? ` ${options.className}` : ""}`;
@@ -778,14 +892,24 @@ function renderLineField(character, key, label, options = {}) {
 function renderCharacterMatrix(character) {
   const columns = ["C.C.", "C.T.", "FOR", "END", "ATT", "AGI", "P.V.", "SAG", "INI", "INT", "S.F.", "F.M.", "C.D.", "Soc."];
   const rows = ["Norm.", "P.C.", "Mod.", "Bonus", "Total"];
+  const container = document.createElement("div");
+  container.className = "stat-matrix-container";
   const matrix = document.createElement("div");
   matrix.className = "stat-matrix";
   matrix.setAttribute("role", "table");
   matrix.setAttribute("aria-label", "Caractéristiques");
   const totalInputs = [];
+  const totalTitle = "Cliquer ou appuyer sur Entrée pour lancer un D100 contre ce total.";
+  const resultOutput = document.createElement("p");
+  resultOutput.className = "stat-roll-result";
+  resultOutput.setAttribute("role", "status");
+  resultOutput.hidden = true;
 
   const updateTotals = () => {
+    resultOutput.textContent = "";
+    resultOutput.hidden = true;
     totalInputs.forEach((input, columnIndex) => {
+      input.title = totalTitle;
       const values = rows.slice(0, -1)
         .map((_, rowIndex) => String(character.fields[`stats-${rowIndex}-${columnIndex}`] ?? "").trim())
         .filter((value) => value !== "");
@@ -825,7 +949,15 @@ function renderCharacterMatrix(character) {
       input.setAttribute("role", "cell");
       if (rowIndex === rows.length - 1) {
         input.readOnly = true;
+        input.classList.add("is-total");
+        input.setAttribute("aria-label", `Total, ${column}; cliquer ou appuyer sur Entrée pour lancer un D100`);
         totalInputs.push(input);
+        input.addEventListener("click", () => { void rollStatCheck(input, column, resultOutput); });
+        input.addEventListener("keydown", (event) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          void rollStatCheck(input, column, resultOutput);
+        });
       } else {
         input.value = character.fields[key] ?? "";
         bindFieldInput(input, key, character);
@@ -835,7 +967,8 @@ function renderCharacterMatrix(character) {
     });
   });
   updateTotals();
-  return matrix;
+  container.append(matrix, resultOutput);
+  return container;
 }
 
 function renderCharacterSheet(character) {

@@ -661,6 +661,12 @@ button:disabled {
   align-items: stretch;
 }
 
+.stat-roll-result {
+  margin: 8px 0 0;
+  color: var(--ink);
+  font-size: 12px;
+}
+
 .stat-corner {
   grid-column: 1;
 }
@@ -706,6 +712,10 @@ button:disabled {
   z-index: 1;
   border-color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.stat-input.is-total {
+  cursor: pointer;
 }
 
 .page-heading {

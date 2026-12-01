@@ -1,6 +1,6 @@
 # Sharvaralk — Fiche Old School
 
-Extension Owlbear Rodeo proposant une fiche de personnage numérique inspirée de la fiche Old School : identité et caractéristiques, équipement, compétences, talents et grimoire extensible.
+Extension Owlbear Rodeo proposant une fiche de personnage numérique inspirée de la fiche Old School : identité et caractéristiques, équipement, compétences, talents et grimoire extensible. Les cellules Total des caractéristiques lancent un D100 avec Dice+ au clic : un résultat inférieur est un succès, supérieur un échec, et égal un critique.
 
 ## Développement
 
@@ -54,5 +54,7 @@ Cette commande construit l'application avant de publier les assets statiques, y 
 ## Données
 
 Dans Owlbear Rodeo, les fiches sont sauvegardées dans D1 par salle. Le GM voit toutes les fiches et peut les attribuer aux joueurs depuis le sélecteur « Attribuer à ». Les joueurs ne voient dans l’interface que les fiches qui leur sont attribuées; une fiche sans attribution est un PNJ, visible uniquement par le GM. Un joueur peut modifier sa fiche attribuée. Les anciennes fiches locales sont importées lors du premier chargement et attribuées au joueur qui les importe. Les anciennes fiches D1 sont copiées une fois dans la salle et attribuées à leur ancien propriétaire. Hors Owlbear Rodeo, le mode local est conservé pour le développement.
+
+Les jets D100 des cellules Total nécessitent l’extension Dice+ chargée dans la salle Owlbear Rodeo.
 
 **Limite d’accès :** comme demandé, les rôles et attributions sont filtrés dans l’interface uniquement. L’API D1 fait confiance aux identifiants de salle et de joueur envoyés par le navigateur, renvoie toutes les fiches de la salle, et ne vérifie ni le rôle GM ni l’appartenance à la salle. Un utilisateur peut contourner le filtre et lire ou modifier des fiches d’autres joueurs ou salles en appelant directement l’API. N’y stocke pas de données sensibles.
