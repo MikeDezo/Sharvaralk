@@ -1,6 +1,6 @@
 # Sharvaralk — Fiche Old School
 
-Extension Owlbear Rodeo proposant une fiche de personnage numérique inspirée de la fiche Old School : identité et caractéristiques, équipement, compétences, talents et grimoire extensible. Les cellules Total des caractéristiques lancent un D100 avec Dice+ au clic : un résultat inférieur est un succès, supérieur un échec, et égal un critique.
+Extension Owlbear Rodeo proposant une fiche de personnage numérique inspirée de la fiche Old School : identité et caractéristiques, équipement, compétences, talents et grimoire extensible. Les cellules Total des caractéristiques lancent un D100 avec Dice+ au clic : un résultat inférieur est un succès (vert), supérieur un échec (rouge), égal un critique (rose), et 100 un échec critique (rouge clignotant). Owlbear ne permettant que des variantes de notification prédéfinies, le rose et le clignotement apparaissent dans le message de la fiche.
 
 ## Développement
 

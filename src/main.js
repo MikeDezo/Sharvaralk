@@ -826,21 +826,26 @@ function requestDicePlusRoll(rollId, playerId, playerName) {
   });
 }
 
+function setRollResult(output, message, outcomeClass) {
+  output.classList.remove("is-success", "is-failure", "is-critical", "is-critical-failure");
+  if (outcomeClass) output.classList.add(outcomeClass);
+  output.textContent = message;
+  output.hidden = false;
+}
+
 async function rollStatCheck(input, column, resultOutput) {
   if (input.dataset.rolling === "true") return;
   const total = Number(input.value);
   if (input.value.trim() === "" || !Number.isFinite(total)) {
     const message = "Renseignez des valeurs numériques pour calculer le Total.";
-    resultOutput.textContent = message;
-    resultOutput.hidden = false;
+    setRollResult(resultOutput, message);
     showStatus(message, true);
     return;
   }
 
   input.dataset.rolling = "true";
   input.setAttribute("aria-busy", "true");
-  resultOutput.textContent = "Jet D100 en cours…";
-  resultOutput.hidden = false;
+  setRollResult(resultOutput, "Jet D100 en cours…");
   try {
     if (!OBR.isAvailable) throw new Error("Les jets Dice+ sont disponibles dans Owlbear Rodeo uniquement.");
     if (!(await checkDicePlusReady())) throw new Error("Dice+ n'est pas chargé ou n'a pas répondu.");
@@ -850,14 +855,25 @@ async function rollStatCheck(input, column, resultOutput) {
       OBR.player.getName()
     ]);
     const roll = await requestDicePlusRoll(crypto.randomUUID(), playerId, playerName);
-    const outcome = roll < total ? "Succès" : roll > total ? "Échec" : "Critique";
-    input.title = `Dernier jet : ${roll} contre ${total} — ${outcome}. Cliquer pour relancer.`;
-    const message = `${column} : D100 ${roll} contre Total ${total} — ${outcome}`;
-    resultOutput.textContent = message;
+    const outcome = roll === 100
+      ? { label: "Échec critique", className: "is-critical-failure", variant: "ERROR" }
+      : roll < total
+        ? { label: "Succès", className: "is-success", variant: "SUCCESS" }
+        : roll > total
+          ? { label: "Échec", className: "is-failure", variant: "ERROR" }
+          : { label: "Critique", className: "is-critical", variant: "INFO" };
+    input.title = `Dernier jet : ${roll} contre ${total} — ${outcome.label}. Cliquer pour relancer.`;
+    const message = `${column} : D100 ${roll} contre Total ${total} — ${outcome.label}`;
+    setRollResult(resultOutput, message, outcome.className);
     showStatus(message);
+    try {
+      await OBR.notification.show(message, outcome.variant);
+    } catch (error) {
+      showStatus(`Résultat obtenu, mais notification Owlbear impossible : ${error.message}`, true);
+    }
   } catch (error) {
     const message = `Jet D100 impossible : ${error.message}`;
-    resultOutput.textContent = message;
+    setRollResult(resultOutput, message);
     showStatus(message, true);
   } finally {
     delete input.dataset.rolling;
@@ -908,6 +924,7 @@ function renderCharacterMatrix(character) {
   const updateTotals = () => {
     resultOutput.textContent = "";
     resultOutput.hidden = true;
+    resultOutput.classList.remove("is-success", "is-failure", "is-critical", "is-critical-failure");
     totalInputs.forEach((input, columnIndex) => {
       input.title = totalTitle;
       const values = rows.slice(0, -1)

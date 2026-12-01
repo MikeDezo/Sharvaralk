@@ -667,6 +667,36 @@ button:disabled {
   font-size: 12px;
 }
 
+.stat-roll-result.is-success {
+  color: #50d890;
+}
+
+.stat-roll-result.is-failure {
+  color: #ff626f;
+}
+
+.stat-roll-result.is-critical {
+  color: #ff82c8;
+}
+
+.stat-roll-result.is-critical-failure {
+  color: #ff334d;
+  font-weight: 700;
+  animation: critical-failure-blink 750ms steps(2, start) infinite;
+}
+
+@keyframes critical-failure-blink {
+  to {
+    opacity: 0.2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stat-roll-result.is-critical-failure {
+    animation: none;
+  }
+}
+
 .stat-corner {
   grid-column: 1;
 }
