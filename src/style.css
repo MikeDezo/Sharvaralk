@@ -30,6 +30,11 @@ body {
     var(--background);
 }
 
+html[data-owlbear="true"] body {
+  min-width: 760px;
+  min-height: 780px;
+}
+
 button,
 input,
 textarea,
@@ -49,6 +54,14 @@ button {
   margin: 0 auto;
   padding: 18px 22px 12px;
   position: relative;
+}
+
+html[data-owlbear="true"] .app-shell {
+  width: 100%;
+  min-width: 760px;
+  max-width: none;
+  min-height: 780px;
+  margin: 0;
 }
 
 .app-shell.is-resizing {
@@ -137,6 +150,10 @@ button {
 .page-resize-handle-corner:hover::before {
   background: repeating-linear-gradient(135deg, transparent 0 2px, var(--accent-light) 2px 3px);
   opacity: 1;
+}
+
+html:not([data-owlbear="true"]) .page-resize-handle {
+  display: none;
 }
 
 .topbar {
@@ -336,7 +353,9 @@ button:disabled {
 }
 
 .character-page {
+  width: calc(100% / var(--sheet-scale, 1));
   min-width: 640px;
+  zoom: var(--sheet-scale, 1);
   color: var(--ink);
   background:
     radial-gradient(ellipse at 18% 20%, rgb(165 34 60 / 5%), transparent 28%),

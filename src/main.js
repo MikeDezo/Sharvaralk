@@ -3,6 +3,8 @@ import "./style.css";
 
 const STORAGE_KEY = "sharvaralk.old-school.characters.v1";
 const ACTIVE_KEY = "sharvaralk.old-school.active-character.v1";
+const MIN_POPOVER_WIDTH = 760;
+const MIN_POPOVER_HEIGHT = 780;
 const pages = [
   {
     id: "identity",
@@ -348,57 +350,102 @@ const saveStatus = document.querySelector("#save-status");
 const appShell = document.querySelector(".app-shell");
 let currentPageId = pages[0].id;
 
-function applyAppShellSize(width, height, left, axes) {
-  if (axes.includes("x")) {
-    const maxWidth = Math.max(320, document.documentElement.clientWidth + window.scrollX - left);
-    appShell.style.maxWidth = "none";
-    appShell.style.width = `${Math.max(320, Math.min(maxWidth, width))}px`;
-    appShell.style.marginLeft = `${left}px`;
-    appShell.style.marginRight = "0";
-  }
-  if (axes.includes("y")) {
-    appShell.style.height = `${Math.max(window.innerHeight, height)}px`;
-  }
+async function getPopoverSize() {
+  const [width, height] = await Promise.all([
+    OBR.action.getWidth(),
+    OBR.action.getHeight()
+  ]);
+  return {
+    width: Math.max(MIN_POPOVER_WIDTH, width ?? MIN_POPOVER_WIDTH),
+    height: Math.max(MIN_POPOVER_HEIGHT, height ?? MIN_POPOVER_HEIGHT)
+  };
+}
+
+async function setPopoverSize(width, height, axes) {
+  const updates = [];
+  if (axes.includes("x")) updates.push(OBR.action.setWidth(Math.max(MIN_POPOVER_WIDTH, Math.round(width))));
+  if (axes.includes("y")) updates.push(OBR.action.setHeight(Math.max(MIN_POPOVER_HEIGHT, Math.round(height))));
+  await Promise.all(updates);
 }
 
 function installPageResize() {
+  if (!OBR.isAvailable) return;
+
   for (const handle of appShell.querySelectorAll(".page-resize-handle")) {
     const axes = handle.dataset.resize;
 
-    handle.addEventListener("pointerdown", (event) => {
+    handle.addEventListener("pointerdown", async (event) => {
       if (event.button !== 0) return;
       event.preventDefault();
-      const bounds = appShell.getBoundingClientRect();
-      const initial = {
-        x: event.clientX + window.scrollX,
-        y: event.clientY + window.scrollY,
-        width: bounds.width,
-        height: bounds.height,
-        left: bounds.left + window.scrollX
-      };
+      const pointerId = event.pointerId;
       handle.setPointerCapture(event.pointerId);
-      appShell.classList.add("is-resizing");
+      let finishResize = () => {};
 
-      const onPointerMove = (moveEvent) => {
-        const x = moveEvent.clientX + window.scrollX;
-        const y = moveEvent.clientY + window.scrollY;
-        const width = initial.width + (axes.includes("x") ? x - initial.x : 0);
-        const height = initial.height + (axes.includes("y") ? y - initial.y : 0);
-        applyAppShellSize(width, height, initial.left, axes);
-      };
-      const onPointerUp = () => {
-        appShell.classList.remove("is-resizing");
-        window.removeEventListener("pointermove", onPointerMove);
-        window.removeEventListener("pointerup", onPointerUp);
-        window.removeEventListener("pointercancel", onPointerUp);
-      };
+      try {
+        const size = await getPopoverSize();
+        if (!handle.hasPointerCapture(pointerId)) return;
 
-      window.addEventListener("pointermove", onPointerMove);
-      window.addEventListener("pointerup", onPointerUp);
-      window.addEventListener("pointercancel", onPointerUp);
+        const initial = {
+          x: event.clientX,
+          y: event.clientY,
+          width: size.width,
+          height: size.height
+        };
+        let nextWidth = size.width;
+        let nextHeight = size.height;
+        let updatePending = false;
+        let updating = false;
+        let resizeFrame = 0;
+        appShell.classList.add("is-resizing");
+
+        const flushResize = async () => {
+          if (updating || !updatePending) return;
+          updating = true;
+          updatePending = false;
+          try {
+            await setPopoverSize(nextWidth, nextHeight, axes);
+          } catch (error) {
+            finishResize();
+            showStatus(`Impossible de redimensionner la fenêtre : ${error.message}`, true);
+          } finally {
+            updating = false;
+            if (updatePending) void flushResize();
+          }
+        };
+        const scheduleResize = () => {
+          updatePending = true;
+          if (resizeFrame) return;
+          resizeFrame = requestAnimationFrame(() => {
+            resizeFrame = 0;
+            void flushResize();
+          });
+        };
+        const onPointerMove = (moveEvent) => {
+          if (axes.includes("x")) {
+            nextWidth = Math.max(MIN_POPOVER_WIDTH, initial.width + moveEvent.clientX - initial.x);
+          }
+          if (axes.includes("y")) {
+            nextHeight = Math.max(MIN_POPOVER_HEIGHT, initial.height + moveEvent.clientY - initial.y);
+          }
+          scheduleResize();
+        };
+        finishResize = () => {
+          appShell.classList.remove("is-resizing");
+          window.removeEventListener("pointermove", onPointerMove);
+          window.removeEventListener("pointerup", finishResize);
+          window.removeEventListener("pointercancel", finishResize);
+        };
+
+        window.addEventListener("pointermove", onPointerMove);
+        window.addEventListener("pointerup", finishResize);
+        window.addEventListener("pointercancel", finishResize);
+      } catch (error) {
+        if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
+        showStatus(`Impossible de redimensionner la fenêtre : ${error.message}`, true);
+      }
     });
 
-    handle.addEventListener("keydown", (event) => {
+    handle.addEventListener("keydown", async (event) => {
       const step = event.shiftKey ? 40 : 16;
       let deltaX = 0;
       let deltaY = 0;
@@ -409,15 +456,24 @@ function installPageResize() {
       if (!deltaX && !deltaY) return;
 
       event.preventDefault();
-      const bounds = appShell.getBoundingClientRect();
-      applyAppShellSize(
-        bounds.width + deltaX,
-        bounds.height + deltaY,
-        bounds.left + window.scrollX,
-        axes
-      );
+      try {
+        const size = await getPopoverSize();
+        await setPopoverSize(size.width + deltaX, size.height + deltaY, axes);
+      } catch (error) {
+        showStatus(`Impossible de redimensionner la fenêtre : ${error.message}`, true);
+      }
     });
   }
+}
+
+function observeSheetScale() {
+  if (!OBR.isAvailable) return;
+  const updateScale = () => {
+    const scale = Math.max(1, appShell.clientWidth / MIN_POPOVER_WIDTH);
+    document.documentElement.style.setProperty("--sheet-scale", String(scale));
+  };
+  new ResizeObserver(updateScale).observe(appShell);
+  updateScale();
 }
 
 function showStatus(message, error = false) {
@@ -1143,5 +1199,6 @@ async function initializeStorage() {
 }
 
 installPageResize();
+observeSheetScale();
 showStatus("Chargement des fiches…");
 OBR.onReady(() => { void initializeStorage(); });
