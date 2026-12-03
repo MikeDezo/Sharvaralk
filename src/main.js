@@ -1563,7 +1563,7 @@ function renderSkillRow(character, sectionIndex, columnIndex, rowIndex, skill, v
       : acquired ? statTotal : 0;
     const total = base === null || !Number.isFinite(bonus)
       ? null
-      : base + improvement + bonus;
+      : Math.floor(base + improvement + bonus);
 
     if (statOutput) {
       statOutput.textContent = statTotal === null ? "" : String(statTotal);
