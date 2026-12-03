@@ -64,6 +64,7 @@ const pages = [
   {
     id: "skills",
     title: "Compétences",
+    subtitle: "Savoir-faire & talents",
     layout: "skills"
   },
   {
@@ -1550,14 +1551,26 @@ function renderSkillColumn(character, sectionIndex, columnIndex, skills, variabl
   return column;
 }
 
-function renderSkillsPage(character) {
+function renderSkillsPage(character, subtitle) {
   const sheet = document.createElement("div");
   sheet.className = "skills-sheet";
 
+  const heading = document.createElement("div");
+  heading.className = "page-heading";
+  const kicker = document.createElement("span");
+  kicker.className = "page-kicker";
+  kicker.textContent = "FICHE DE PERSONNAGE";
+  const title = document.createElement("h2");
+  title.textContent = subtitle;
+  heading.append(kicker, title);
+  sheet.append(heading);
+
   SKILL_SECTIONS.forEach((section, sectionIndex) => {
     const sectionElement = document.createElement("section");
-    sectionElement.className = "skills-section";
-    sectionElement.append(makeSectionHeading(section.title));
+    sectionElement.className = "sheet-card skills-section";
+    const sectionTitle = document.createElement("h3");
+    sectionTitle.textContent = section.title;
+    sectionElement.append(sectionTitle);
     const columns = document.createElement("div");
     columns.className = "skills-columns";
     section.columns.forEach((skills, columnIndex) => {
@@ -1568,8 +1581,10 @@ function renderSkillsPage(character) {
   });
 
   const variableSection = document.createElement("section");
-  variableSection.className = "skills-section skills-section-variable";
-  variableSection.append(makeSectionHeading("Compétences avancées variables"));
+  variableSection.className = "sheet-card skills-section";
+  const variableTitle = document.createElement("h3");
+  variableTitle.textContent = "Compétences avancées variables";
+  variableSection.append(variableTitle);
   const variableColumns = document.createElement("div");
   variableColumns.className = "skills-columns";
   VARIABLE_SKILL_COLUMNS.forEach((skills, columnIndex) => {
@@ -1586,7 +1601,6 @@ function renderPage(pageId) {
   const page = isRollHistoryPage ? null : pages.find((candidate) => candidate.id === pageId) ?? pages[0];
   currentPageId = isRollHistoryPage ? ROLL_HISTORY_PAGE_ID : page.id;
   content.classList.toggle("is-character-page", !isRollHistoryPage && page.layout === "character");
-  content.classList.toggle("is-skills-page", !isRollHistoryPage && page.layout === "skills");
   for (const button of tabContainer.children) {
     button.setAttribute("aria-selected", String(button.dataset.pageId === currentPageId));
   }
@@ -1619,7 +1633,7 @@ function renderPage(pageId) {
   }
 
   if (page.layout === "skills") {
-    content.append(renderSkillsPage(character));
+    content.append(renderSkillsPage(character, page.subtitle));
     content.scrollTop = 0;
     return;
   }
