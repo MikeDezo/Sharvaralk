@@ -946,16 +946,26 @@ function recordRollHistoryEntry(entry) {
 
 function showStatRollNotification(data) {
   if (!data || typeof data !== "object" || typeof data.rollId !== "string") return;
-  const [type, columnIndexValue, totalValue, requestId] = data.rollId.split(":");
-  const columnIndex = Number(columnIndexValue);
+  const [type, targetValue, totalValue, requestId] = data.rollId.split(":");
   const total = Number(totalValue);
   const roll = data.result?.totalValue;
+  let checkName;
+  let columnIndex;
+  if (type === "stat") {
+    columnIndex = Number(targetValue);
+    checkName = STAT_COLUMNS[columnIndex];
+  } else if (type === "skill") {
+    try {
+      checkName = decodeURIComponent(targetValue);
+    } catch {
+      return;
+    }
+  }
   if (
-    type !== "stat" ||
+    !checkName ||
     !requestId ||
-    !Number.isInteger(columnIndex) ||
-    columnIndex < 0 ||
-    columnIndex >= STAT_COLUMNS.length ||
+    (type === "stat" && (!Number.isInteger(columnIndex) || columnIndex < 0 || columnIndex >= STAT_COLUMNS.length)) ||
+    (type !== "stat" && type !== "skill") ||
     !Number.isFinite(total) ||
     !Number.isInteger(roll) ||
     roll < 1 ||
@@ -970,17 +980,19 @@ function showStatRollNotification(data) {
   if (!visibleToPlayer) return;
 
   const outcome = getStatRollOutcome(roll, total);
-  const message = `${STAT_COLUMNS[columnIndex]} : D100 ${roll} contre Total ${total} — ${outcome.label}`;
-  recordRollHistoryEntry({
-    id: data.rollId,
-    timestamp: Number.isFinite(data.timestamp) ? data.timestamp : Date.now(),
-    playerName: typeof data.playerName === "string" ? data.playerName : "Joueur inconnu",
-    columnIndex,
-    total,
-    roll,
-    outcome: outcome.label,
-    rollTarget: data.rollTarget
-  });
+  const message = `${checkName} : D100 ${roll} contre Total ${total} — ${outcome.label}`;
+  if (type === "stat") {
+    recordRollHistoryEntry({
+      id: data.rollId,
+      timestamp: Number.isFinite(data.timestamp) ? data.timestamp : Date.now(),
+      playerName: typeof data.playerName === "string" ? data.playerName : "Joueur inconnu",
+      columnIndex,
+      total,
+      roll,
+      outcome: outcome.label,
+      rollTarget: data.rollTarget
+    });
+  }
   void OBR.notification.show(message, outcome.variant).catch((error) => {
     showStatus(`Résultat obtenu, mais notification Owlbear impossible : ${error.message}`, true);
   });
@@ -1058,7 +1070,7 @@ function renderRollHistoryPage() {
   content.append(wrapper);
 }
 
-async function rollStatCheck(totalCell, column, columnIndex, resultOutput, rollTarget) {
+async function rollCheck(totalCell, checkName, checkType, targetValue, resultOutput, rollTarget) {
   if (totalCell.dataset.rolling === "true") return;
   const totalText = totalCell.textContent.trim();
   const total = Number(totalText);
@@ -1081,7 +1093,8 @@ async function rollStatCheck(totalCell, column, columnIndex, resultOutput, rollT
       OBR.player.getName()
     ]);
     const canSeeResult = rollTarget !== "gm_only" || isGM;
-    const rollId = `stat:${columnIndex}:${total}:${crypto.randomUUID()}`;
+    const rollIdTarget = checkType === "skill" ? encodeURIComponent(targetValue) : targetValue;
+    const rollId = `${checkType}:${rollIdTarget}:${total}:${crypto.randomUUID()}`;
     const roll = await requestDicePlusRoll(
       rollId,
       playerId,
@@ -1098,7 +1111,7 @@ async function rollStatCheck(totalCell, column, columnIndex, resultOutput, rollT
 
     const outcome = getStatRollOutcome(roll, total);
     totalCell.title = `Dernier jet : ${roll} contre ${total} — ${outcome.label}. Cliquer pour relancer.`;
-    const message = `${column} : D100 ${roll} contre Total ${total} — ${outcome.label}`;
+    const message = `${checkName} : D100 ${roll} contre Total ${total} — ${outcome.label}`;
     setRollResult(resultOutput, message, outcome.className);
     showStatus(message);
   } catch (error) {
@@ -1212,7 +1225,7 @@ function renderCharacterMatrix(character) {
         input.setAttribute("aria-label", `Total, ${column}; cliquer ou appuyer sur Entrée pour lancer un D100`);
         totalInputs.push(input);
         input.addEventListener("click", () => {
-          void rollStatCheck(input, column, columnIndex, resultOutput, visibilitySelect.value);
+          void rollCheck(input, column, "stat", columnIndex, resultOutput, visibilitySelect.value);
         });
       } else {
         input.type = "text";
@@ -1461,20 +1474,21 @@ function getCharacterStatTotal(character, columnIndex) {
   return numbers.reduce((total, value) => total + value, 0);
 }
 
-function renderSkillRow(character, sectionIndex, columnIndex, rowIndex, skill, variable = false) {
+function renderSkillRow(character, sectionIndex, columnIndex, rowIndex, skill, resultOutput, variable = false) {
   const row = document.createElement("div");
   row.className = `skill-row${variable ? " is-variable" : ""}`;
 
   const skillName = skill?.name ?? skill?.[0] ?? "compétence";
   const nameKey = `skills-${sectionIndex}-${columnIndex}-${rowIndex}-name`;
+  let variableNameInput;
   if (variable) {
-    const name = document.createElement("input");
-    name.className = "skill-name-input";
-    name.type = "text";
-    name.setAttribute("aria-label", "Nom de la compétence variable");
-    name.value = character.fields[nameKey] ?? skill?.name ?? "";
-    bindSkillField(name, nameKey, character);
-    row.append(name);
+    variableNameInput = document.createElement("input");
+    variableNameInput.className = "skill-name-input";
+    variableNameInput.type = "text";
+    variableNameInput.setAttribute("aria-label", "Nom de la compétence variable");
+    variableNameInput.value = character.fields[nameKey] ?? skill?.name ?? "";
+    bindSkillField(variableNameInput, nameKey, character);
+    row.append(variableNameInput);
   } else {
     const name = document.createElement("span");
     name.className = "skill-name";
@@ -1545,9 +1559,16 @@ function renderSkillRow(character, sectionIndex, columnIndex, rowIndex, skill, v
   bonusInput.addEventListener("input", updateSkillTotal);
   row.append(bonusInput);
 
-  const totalOutput = document.createElement("output");
+  const totalOutput = document.createElement("button");
   totalOutput.className = "skill-value-input skill-total-output";
-  totalOutput.setAttribute("aria-label", `Total calculé, ${skillName}`);
+  totalOutput.type = "button";
+  totalOutput.setAttribute("aria-label", `Total calculé, ${skillName}; cliquer ou appuyer sur Entrée pour lancer un D100`);
+  totalOutput.title = "Cliquer ou appuyer sur Entrée pour lancer un D100 contre ce total.";
+  totalOutput.addEventListener("click", () => {
+    const currentSkillName = variable ? variableNameInput.value.trim() : skillName;
+    const checkName = currentSkillName || "Compétence";
+    void rollCheck(totalOutput, checkName, "skill", checkName, resultOutput, statRollTarget);
+  });
   row.append(totalOutput);
 
   function updateSkillTotal() {
@@ -1584,7 +1605,7 @@ function renderSkillRow(character, sectionIndex, columnIndex, rowIndex, skill, v
   return row;
 }
 
-function renderSkillColumn(character, sectionIndex, columnIndex, skills, variable = false) {
+function renderSkillColumn(character, sectionIndex, columnIndex, skills, resultOutput, variable = false) {
   const column = document.createElement("div");
   column.className = "skill-column";
 
@@ -1599,7 +1620,7 @@ function renderSkillColumn(character, sectionIndex, columnIndex, skills, variabl
 
   if (!variable) {
     skills.forEach((skill, rowIndex) => {
-      column.append(renderSkillRow(character, sectionIndex, columnIndex, rowIndex, skill));
+      column.append(renderSkillRow(character, sectionIndex, columnIndex, rowIndex, skill, resultOutput));
     });
   } else {
     let rowIndex = 0;
@@ -1611,6 +1632,7 @@ function renderSkillColumn(character, sectionIndex, columnIndex, skills, variabl
           columnIndex,
           rowIndex,
           groupRow === 0 ? skillGroup : null,
+          resultOutput,
           true
         ));
         rowIndex += 1;
@@ -1635,6 +1657,30 @@ function renderSkillsPage(character, subtitle) {
   heading.append(kicker, title);
   sheet.append(heading);
 
+  const visibilityLabel = document.createElement("label");
+  visibilityLabel.className = "stat-roll-visibility";
+  visibilityLabel.append(document.createTextNode("Visibilité des jets"));
+  const visibilitySelect = document.createElement("select");
+  visibilitySelect.setAttribute("aria-label", "Visibilité des jets de compétence");
+  [
+    ["everyone", "Tout le monde"],
+    ["gm_only", "MJ uniquement"],
+    ["self", "Caché (moi seul)"]
+  ].forEach(([value, label]) => {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    visibilitySelect.append(option);
+  });
+  visibilitySelect.value = statRollTarget;
+  visibilitySelect.addEventListener("change", () => { statRollTarget = visibilitySelect.value; });
+  visibilityLabel.append(visibilitySelect);
+  const resultOutput = document.createElement("p");
+  resultOutput.className = "stat-roll-result";
+  resultOutput.setAttribute("role", "status");
+  resultOutput.hidden = true;
+  sheet.append(visibilityLabel, resultOutput);
+
   SKILL_SECTIONS.forEach((section, sectionIndex) => {
     const sectionElement = document.createElement("section");
     sectionElement.className = "sheet-card skills-section";
@@ -1644,7 +1690,7 @@ function renderSkillsPage(character, subtitle) {
     const columns = document.createElement("div");
     columns.className = "skills-columns";
     section.columns.forEach((skills, columnIndex) => {
-      columns.append(renderSkillColumn(character, sectionIndex, columnIndex, skills));
+      columns.append(renderSkillColumn(character, sectionIndex, columnIndex, skills, resultOutput));
     });
     sectionElement.append(columns);
     sheet.append(sectionElement);
@@ -1658,7 +1704,7 @@ function renderSkillsPage(character, subtitle) {
   const variableColumns = document.createElement("div");
   variableColumns.className = "skills-columns";
   VARIABLE_SKILL_COLUMNS.forEach((skills, columnIndex) => {
-    variableColumns.append(renderSkillColumn(character, 2, columnIndex, skills, true));
+    variableColumns.append(renderSkillColumn(character, 2, columnIndex, skills, resultOutput, true));
   });
   variableSection.append(variableColumns);
   sheet.append(variableSection);

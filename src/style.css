@@ -504,6 +504,9 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: center;
+  appearance: none;
+  cursor: pointer;
+  user-select: none;
 }
 
 .skill-name-input {
