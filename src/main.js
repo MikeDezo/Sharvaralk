@@ -64,25 +64,7 @@ const pages = [
   {
     id: "skills",
     title: "Compétences",
-    subtitle: "Savoir-faire & talents",
-    sections: [
-      {
-        title: "Compétences de base",
-        table: { columns: ["Compétence", "Valeur", "Bonus / malus", "Notes"], rows: 8, widths: ["wide", "small", "small", "wide"] }
-      },
-      {
-        title: "Compétences avancées",
-        table: { columns: ["Compétence", "Valeur", "Bonus / malus", "Notes"], rows: 8, widths: ["wide", "small", "small", "wide"] }
-      },
-      {
-        title: "Compétences variables",
-        table: { columns: ["Compétence", "Valeur", "Bonus / malus", "Notes"], rows: 6, widths: ["wide", "small", "small", "wide"] }
-      },
-      {
-        title: "Talents acquis",
-        table: { columns: ["Talent", "Rang", "Talent", "Rang"], rows: 6, widths: ["wide", "small", "wide", "small"], paired: true }
-      }
-    ]
+    layout: "skills"
   },
   {
     id: "talents",
@@ -107,6 +89,55 @@ const pages = [
       addLabel: "＋ Ajouter un sort"
     }
   }
+];
+
+const SKILL_SECTIONS = [
+  {
+    title: "Compétences de base",
+    columns: [
+      [
+        ["Canotage", "For"], ["Charisme", "Soc"], ["Commandement", "C.D"],
+        ["Commérage", "Soc"], ["Conduite d'attelages", "For"], ["Déguisement", "Soc"],
+        ["Déplacement silencieux", "Agi"], ["Dissimulation", "Agi"], ["Équitation", "Agi"],
+        ["Escalade", "For"]
+      ],
+      [
+        ["Évaluation", "Int"], ["Fouille", "Int"], ["Intimidation", "For"], ["Jeu", "Int"],
+        ["Marchandage", "Int"], ["Natation", "For"], ["Perception", "Int"],
+        ["Résistance à l’alcool", "End"], ["Soins des animaux", "Int"], ["Survie", "Int"]
+      ]
+    ]
+  },
+  {
+    title: "Compétences avancées",
+    columns: [
+      [
+        ["Baratin", "Soc"], ["Braconnage", "Agi"], ["Crochetage", "Agi"], ["Dressage", "Soc"],
+        ["Emprise sur les animaux", "Soc"], ["Escamotage", "Agi"], ["Esquive", "Agi"],
+        ["Filature", "Agi"], ["Focalisation", "F.M"], ["Hypnotisme", "F.M"]
+      ],
+      [
+        ["Lecture sur les lèvres", "Int"], ["Lire/Écrire", "Int"], ["Navigation", "Agi"],
+        ["Orientation", "Int"], ["Pistage", "Int"], ["Préparation de poisons", "Int"],
+        ["Sens de la magie", "F.M"], ["Soins", "Int"], ["Torture", "Soc"], ["Ventriloquie", "Soc"]
+      ]
+    ]
+  }
+];
+
+const VARIABLE_SKILL_COLUMNS = [
+  [
+    { name: "Alphabet Secret", attribute: "Int" },
+    { name: "Conn. académiques", attribute: "Int" },
+    { name: "Conn. générales", attribute: "Int" },
+    { name: "Expression Artistique", attribute: "Soc" }
+  ],
+  [
+    { name: "Langage mystique", attribute: "Int" },
+    { name: "Langage secret", attribute: "Int" },
+    { name: "Langue", attribute: "Int" },
+    { name: "Métier", attribute: "" }
+  ]
 ];
 
 function spellSection(number) {
@@ -1408,11 +1439,154 @@ function renderTable(section, pageId, sectionIndex, character) {
   return grid;
 }
 
+function bindSkillField(input, key, character) {
+  input.dataset.field = key;
+  input.addEventListener("input", () => {
+    character.fields[key] = input.value;
+    saveState(character);
+  });
+}
+
+function renderSkillRow(character, sectionIndex, columnIndex, rowIndex, skill, variable = false) {
+  const row = document.createElement("div");
+  row.className = `skill-row${variable ? " is-variable" : ""}`;
+
+  const nameKey = `skills-${sectionIndex}-${columnIndex}-${rowIndex}-name`;
+  if (variable) {
+    const name = document.createElement("input");
+    name.className = "skill-name-input";
+    name.type = "text";
+    name.setAttribute("aria-label", "Nom de la compétence variable");
+    name.value = character.fields[nameKey] ?? skill?.name ?? "";
+    bindSkillField(name, nameKey, character);
+    row.append(name);
+  } else {
+    const name = document.createElement("span");
+    name.className = "skill-name";
+    name.textContent = skill[0];
+    row.append(name);
+  }
+
+  if (variable) {
+    const attributeKey = `skills-${sectionIndex}-${columnIndex}-${rowIndex}-attribute`;
+    const attribute = document.createElement("input");
+    attribute.className = "skill-attribute-input";
+    attribute.type = "text";
+    attribute.setAttribute("aria-label", "Caractéristique de la compétence variable");
+    attribute.value = character.fields[attributeKey] ?? (skill?.attribute ? `(${skill.attribute})` : "");
+    bindSkillField(attribute, attributeKey, character);
+    row.append(attribute);
+  } else {
+    const attribute = document.createElement("span");
+    attribute.className = "skill-attribute";
+    attribute.textContent = `(${skill[1]})`;
+    row.append(attribute);
+  }
+
+  for (const [index, label] of ["Acquise", "+10 %", "+20 %"].entries()) {
+    const key = `skills-${sectionIndex}-${columnIndex}-${rowIndex}-flag-${index}`;
+    const checkbox = document.createElement("input");
+    checkbox.className = "skill-checkbox";
+    checkbox.type = "checkbox";
+    checkbox.checked = character.fields[key] === "true";
+    checkbox.setAttribute("aria-label", `${label}, ${skill?.name ?? skill?.[0] ?? "compétence"}`);
+    checkbox.dataset.field = key;
+    checkbox.addEventListener("change", () => {
+      character.fields[key] = String(checkbox.checked);
+      saveState(character);
+    });
+    row.append(checkbox);
+  }
+
+  for (const [index, label] of ["Bonus", "Total"].entries()) {
+    const key = `skills-${sectionIndex}-${columnIndex}-${rowIndex}-value-${index}`;
+    const input = document.createElement("input");
+    input.className = `skill-value-input${index === 1 ? " is-total" : ""}`;
+    input.type = "text";
+    input.inputMode = "decimal";
+    input.setAttribute("aria-label", `${label}, ${skill?.name ?? skill?.[0] ?? "compétence"}`);
+    input.value = character.fields[key] ?? "";
+    bindSkillField(input, key, character);
+    row.append(input);
+  }
+
+  return row;
+}
+
+function renderSkillColumn(character, sectionIndex, columnIndex, skills, variable = false) {
+  const column = document.createElement("div");
+  column.className = "skill-column";
+
+  const header = document.createElement("div");
+  header.className = "skill-row skill-header";
+  for (const label of ["", "Car.", "Acquis", "+10%", "+20%", "Bonus", "Total"]) {
+    const cell = document.createElement("span");
+    cell.textContent = label;
+    header.append(cell);
+  }
+  column.append(header);
+
+  if (!variable) {
+    skills.forEach((skill, rowIndex) => {
+      column.append(renderSkillRow(character, sectionIndex, columnIndex, rowIndex, skill));
+    });
+  } else {
+    let rowIndex = 0;
+    skills.forEach((skillGroup) => {
+      for (let groupRow = 0; groupRow < 3; groupRow += 1) {
+        column.append(renderSkillRow(
+          character,
+          sectionIndex,
+          columnIndex,
+          rowIndex,
+          groupRow === 0 ? skillGroup : null,
+          true
+        ));
+        rowIndex += 1;
+      }
+    });
+  }
+
+  return column;
+}
+
+function renderSkillsPage(character) {
+  const sheet = document.createElement("div");
+  sheet.className = "skills-sheet";
+
+  SKILL_SECTIONS.forEach((section, sectionIndex) => {
+    const sectionElement = document.createElement("section");
+    sectionElement.className = "skills-section";
+    sectionElement.append(makeSectionHeading(section.title));
+    const columns = document.createElement("div");
+    columns.className = "skills-columns";
+    section.columns.forEach((skills, columnIndex) => {
+      columns.append(renderSkillColumn(character, sectionIndex, columnIndex, skills));
+    });
+    sectionElement.append(columns);
+    sheet.append(sectionElement);
+  });
+
+  const variableSection = document.createElement("section");
+  variableSection.className = "skills-section skills-section-variable";
+  variableSection.append(makeSectionHeading("Compétences avancées variables"));
+  const variableColumns = document.createElement("div");
+  variableColumns.className = "skills-columns";
+  VARIABLE_SKILL_COLUMNS.forEach((skills, columnIndex) => {
+    variableColumns.append(renderSkillColumn(character, 2, columnIndex, skills, true));
+  });
+  variableSection.append(variableColumns);
+  sheet.append(variableSection);
+
+  return sheet;
+}
+
 function renderPage(pageId) {
   const isRollHistoryPage = pageId === ROLL_HISTORY_PAGE_ID && isGM;
   const page = isRollHistoryPage ? null : pages.find((candidate) => candidate.id === pageId) ?? pages[0];
   currentPageId = isRollHistoryPage ? ROLL_HISTORY_PAGE_ID : page.id;
   content.classList.toggle("is-character-page", !isRollHistoryPage && page.layout === "character");
+  content.classList.toggle("is-skills-page", !isRollHistoryPage && page.layout === "skills");
   for (const button of tabContainer.children) {
     button.setAttribute("aria-selected", String(button.dataset.pageId === currentPageId));
   }
@@ -1440,6 +1614,12 @@ function renderPage(pageId) {
 
   if (page.layout === "character") {
     content.append(renderCharacterSheet(character));
+    content.scrollTop = 0;
+    return;
+  }
+
+  if (page.layout === "skills") {
+    content.append(renderSkillsPage(character));
     content.scrollTop = 0;
     return;
   }
