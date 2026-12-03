@@ -393,7 +393,7 @@ button:disabled {
   min-height: 32px;
   grid-template-columns:
     minmax(0, 1.8fr)
-    minmax(27px, 0.45fr)
+    minmax(50px, 0.85fr)
     repeat(3, minmax(27px, 0.45fr))
     minmax(35px, 0.6fr)
     minmax(35px, 0.6fr);
@@ -448,9 +448,30 @@ button:disabled {
 .skill-checkbox:focus-visible,
 .skill-value-input:focus-visible,
 .skill-name-input:focus-visible,
-.skill-attribute-input:focus-visible {
+.skill-stat-select:focus-visible {
   outline: 2px solid var(--accent-light);
   outline-offset: 1px;
+}
+
+.skill-stat-output {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 11px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.skill-stat-select {
+  width: 100%;
+  min-width: 0;
+  height: 26px;
+  padding: 0 1px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--field);
+  color: var(--ink);
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-size: 9px;
 }
 
 .skill-value-input {
@@ -468,8 +489,13 @@ button:disabled {
   text-align: center;
 }
 
-.skill-name-input,
-.skill-attribute-input {
+.skill-total-output {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.skill-name-input {
   width: 100%;
   min-width: 0;
   height: 26px;
@@ -481,10 +507,6 @@ button:disabled {
   color: var(--ink);
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
   font-size: 11px;
-}
-
-.skill-attribute-input {
-  text-align: center;
 }
 
 .character-page {

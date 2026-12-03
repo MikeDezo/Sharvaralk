@@ -64,7 +64,7 @@ const pages = [
   {
     id: "skills",
     title: "Compétences",
-    subtitle: "Savoir-faire & talents",
+    subtitle: "Compétences",
     layout: "skills"
   },
   {
@@ -1177,13 +1177,8 @@ function renderCharacterMatrix(character) {
     resultOutput.classList.remove("is-success", "is-failure", "is-critical", "is-critical-failure");
     totalInputs.forEach((input, columnIndex) => {
       input.title = totalTitle;
-      const values = rows.slice(0, -1)
-        .map((_, rowIndex) => String(character.fields[`stats-${rowIndex}-${columnIndex}`] ?? "").trim())
-        .filter((value) => value !== "");
-      const numbers = values.map(Number);
-      input.textContent = values.length > 0 && numbers.every(Number.isFinite)
-        ? String(numbers.reduce((total, value) => total + value, 0))
-        : "";
+      const total = getCharacterStatTotal(character, columnIndex);
+      input.textContent = total === null ? "" : String(total);
     });
   };
 
@@ -1448,10 +1443,29 @@ function bindSkillField(input, key, character) {
   });
 }
 
+function getStatColumnName(attribute) {
+  const normalize = (value) => String(value ?? "").replace(/[^a-z0-9]/gi, "").toLowerCase();
+  const normalizedAttribute = normalize(attribute);
+  return STAT_COLUMNS.find((column) => normalize(column) === normalizedAttribute) ?? "";
+}
+
+function getCharacterStatTotal(character, columnIndex) {
+  if (!Number.isInteger(columnIndex) || columnIndex < 0 || columnIndex >= STAT_COLUMNS.length) {
+    return null;
+  }
+  const values = [0, 1, 2, 3]
+    .map((rowIndex) => String(character.fields[`stats-${rowIndex}-${columnIndex}`] ?? "").trim())
+    .filter((value) => value !== "");
+  const numbers = values.map(Number);
+  if (numbers.length === 0 || !numbers.every(Number.isFinite)) return null;
+  return numbers.reduce((total, value) => total + value, 0);
+}
+
 function renderSkillRow(character, sectionIndex, columnIndex, rowIndex, skill, variable = false) {
   const row = document.createElement("div");
   row.className = `skill-row${variable ? " is-variable" : ""}`;
 
+  const skillName = skill?.name ?? skill?.[0] ?? "compétence";
   const nameKey = `skills-${sectionIndex}-${columnIndex}-${rowIndex}-name`;
   if (variable) {
     const name = document.createElement("input");
@@ -1468,48 +1482,104 @@ function renderSkillRow(character, sectionIndex, columnIndex, rowIndex, skill, v
     row.append(name);
   }
 
+  const attributeKey = `skills-${sectionIndex}-${columnIndex}-${rowIndex}-attribute`;
+  const initialStat = getStatColumnName(character.fields[attributeKey] ?? skill?.attribute ?? skill?.[1]);
+  let statSelect;
+  let statOutput;
   if (variable) {
-    const attributeKey = `skills-${sectionIndex}-${columnIndex}-${rowIndex}-attribute`;
-    const attribute = document.createElement("input");
-    attribute.className = "skill-attribute-input";
-    attribute.type = "text";
-    attribute.setAttribute("aria-label", "Caractéristique de la compétence variable");
-    attribute.value = character.fields[attributeKey] ?? (skill?.attribute ? `(${skill.attribute})` : "");
-    bindSkillField(attribute, attributeKey, character);
-    row.append(attribute);
+    statSelect = document.createElement("select");
+    statSelect.className = "skill-stat-select";
+    statSelect.setAttribute("aria-label", `Caractéristique de ${skillName}`);
+    const emptyOption = document.createElement("option");
+    emptyOption.value = "";
+    emptyOption.textContent = "—";
+    statSelect.append(emptyOption);
+    for (const column of STAT_COLUMNS) {
+      const option = document.createElement("option");
+      option.value = column;
+      const total = getCharacterStatTotal(character, STAT_COLUMNS.indexOf(column));
+      option.textContent = `${column} (${total ?? "—"})`;
+      statSelect.append(option);
+    }
+    statSelect.value = initialStat;
+    statSelect.dataset.field = attributeKey;
+    statSelect.addEventListener("change", () => {
+      character.fields[attributeKey] = statSelect.value;
+      saveState(character);
+      updateSkillTotal();
+    });
+    row.append(statSelect);
   } else {
-    const attribute = document.createElement("span");
-    attribute.className = "skill-attribute";
-    attribute.textContent = `(${skill[1]})`;
-    row.append(attribute);
+    statOutput = document.createElement("output");
+    statOutput.className = "skill-stat-output";
+    row.append(statOutput);
   }
 
+  const checkboxes = [];
   for (const [index, label] of ["Acquise", "+10 %", "+20 %"].entries()) {
     const key = `skills-${sectionIndex}-${columnIndex}-${rowIndex}-flag-${index}`;
     const checkbox = document.createElement("input");
     checkbox.className = "skill-checkbox";
     checkbox.type = "checkbox";
     checkbox.checked = character.fields[key] === "true";
-    checkbox.setAttribute("aria-label", `${label}, ${skill?.name ?? skill?.[0] ?? "compétence"}`);
+    checkbox.setAttribute("aria-label", `${label}, ${skillName}`);
     checkbox.dataset.field = key;
     checkbox.addEventListener("change", () => {
       character.fields[key] = String(checkbox.checked);
       saveState(character);
+      updateSkillTotal();
     });
+    checkboxes.push(checkbox);
     row.append(checkbox);
   }
 
-  for (const [index, label] of ["Bonus", "Total"].entries()) {
-    const key = `skills-${sectionIndex}-${columnIndex}-${rowIndex}-value-${index}`;
-    const input = document.createElement("input");
-    input.className = `skill-value-input${index === 1 ? " is-total" : ""}`;
-    input.type = "text";
-    input.inputMode = "decimal";
-    input.setAttribute("aria-label", `${label}, ${skill?.name ?? skill?.[0] ?? "compétence"}`);
-    input.value = character.fields[key] ?? "";
-    bindSkillField(input, key, character);
-    row.append(input);
+  const bonusKey = `skills-${sectionIndex}-${columnIndex}-${rowIndex}-value-0`;
+  const bonusInput = document.createElement("input");
+  bonusInput.className = "skill-value-input";
+  bonusInput.type = "number";
+  bonusInput.step = "any";
+  bonusInput.inputMode = "decimal";
+  bonusInput.setAttribute("aria-label", `Bonus, ${skillName}`);
+  bonusInput.value = character.fields[bonusKey] ?? "";
+  bindSkillField(bonusInput, bonusKey, character);
+  bonusInput.addEventListener("input", updateSkillTotal);
+  row.append(bonusInput);
+
+  const totalOutput = document.createElement("output");
+  totalOutput.className = "skill-value-input skill-total-output";
+  totalOutput.setAttribute("aria-label", `Total calculé, ${skillName}`);
+  row.append(totalOutput);
+
+  function updateSkillTotal() {
+    const statName = variable ? statSelect.value : getStatColumnName(skill[1]);
+    const statTotal = getCharacterStatTotal(character, STAT_COLUMNS.indexOf(statName));
+    const acquired = checkboxes[0].checked;
+    const bonus = bonusInput.value === "" ? 0 : bonusInput.valueAsNumber;
+    const improvement = acquired
+      ? (checkboxes[1].checked ? 10 : 0) + (checkboxes[2].checked ? 20 : 0)
+      : 0;
+    const base = sectionIndex === 0
+      ? statTotal === null ? null : acquired ? statTotal : statTotal / 2
+      : acquired ? statTotal : 0;
+    const total = base === null || !Number.isFinite(bonus)
+      ? null
+      : base + improvement + bonus;
+
+    if (statOutput) {
+      statOutput.textContent = statTotal === null ? "" : String(statTotal);
+      statOutput.title = statName ? `${statName} — total de la caractéristique` : "";
+    }
+    if (variable) {
+      for (const option of statSelect.options) {
+        if (!option.value) continue;
+        const value = getCharacterStatTotal(character, STAT_COLUMNS.indexOf(option.value));
+        option.textContent = `${option.value} (${value ?? "—"})`;
+      }
+    }
+    totalOutput.textContent = total === null ? "" : String(total);
   }
+
+  updateSkillTotal();
 
   return row;
 }
