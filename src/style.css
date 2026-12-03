@@ -354,10 +354,11 @@ button:disabled {
 
 .sheet-content.is-character-page {
   padding: 10px 12px;
-  border-color: var(--line);
-  border-radius: 2px;
-  background: #171317;
-  box-shadow: inset 0 0 18px rgb(0 0 0 / 30%);
+  border-radius: 10px;
+  background:
+    linear-gradient(90deg, transparent 0, rgb(165 34 60 / 3%) 50%, transparent 100%),
+    var(--paper);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 35%);
 }
 
 .skills-sheet {
@@ -524,9 +525,8 @@ button:disabled {
 }
 
 .character-page {
-  width: calc(100% / var(--sheet-scale, 1));
+  width: 100%;
   min-width: 640px;
-  zoom: var(--sheet-scale, 1);
   color: var(--ink);
   background:
     radial-gradient(ellipse at 18% 20%, rgb(165 34 60 / 5%), transparent 28%),
@@ -537,7 +537,7 @@ button:disabled {
 .character-top {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 14px;
+  column-gap: calc(14px * var(--sheet-scale, 1));
 }
 
 .identity-column,
@@ -553,9 +553,9 @@ button:disabled {
   align-items: end;
   gap: 2px;
   color: var(--ink);
-  font-family: "Segoe Print", "Comic Sans MS", cursive;
+  font-family: inherit;
   font-size: 13px;
-  font-style: italic;
+  font-style: normal;
   line-height: 1;
 }
 
@@ -598,7 +598,7 @@ button:disabled {
 }
 
 .character-wide-fields {
-  margin-top: 1px;
+  margin-top: calc(1px * var(--sheet-scale, 1));
 }
 
 .character-wide-fields .line-field {
@@ -609,8 +609,8 @@ button:disabled {
   display: grid;
   grid-template-columns: 1.18fr 0.72fr 1.15fr 0.72fr 1.28fr;
   align-items: center;
-  gap: 5px;
-  margin: 20px 2px 14px;
+  gap: calc(5px * var(--sheet-scale, 1));
+  margin: calc(20px * var(--sheet-scale, 1)) calc(2px * var(--sheet-scale, 1)) calc(14px * var(--sheet-scale, 1));
 }
 
 .character-middle > section {
@@ -620,14 +620,14 @@ button:disabled {
 
 .handwritten-heading {
   width: fit-content;
-  margin: 0 auto 6px;
+  margin: 0 auto calc(6px * var(--sheet-scale, 1));
   padding: 0 3px 2px;
   border-bottom: 1px solid #70505a;
-  color: var(--ink);
-  font-family: "Segoe Print", "Comic Sans MS", cursive;
+  color: #e5a0ad;
+  font-family: Georgia, "Times New Roman", serif;
   font-size: 16px;
-  font-style: italic;
-  font-weight: 400;
+  font-style: normal;
+  font-weight: 600;
   line-height: 1.1;
   text-align: center;
   white-space: nowrap;
@@ -713,14 +713,14 @@ button:disabled {
 
 .phoenix-crest {
   display: grid;
-  min-height: 100px;
+  min-height: calc(100px * var(--sheet-scale, 1));
   place-items: center;
 }
 
 .phoenix-crest img {
   display: block;
-  width: min(100%, 112px);
-  max-height: 108px;
+  width: min(100%, calc(112px * var(--sheet-scale, 1)));
+  max-height: calc(108px * var(--sheet-scale, 1));
   object-fit: contain;
 }
 
@@ -747,11 +747,11 @@ button:disabled {
 }
 
 .physical-block {
-  margin-top: 10px;
+  margin-top: calc(10px * var(--sheet-scale, 1));
 }
 
 .physical-block .handwritten-heading {
-  margin-bottom: 7px;
+  margin-bottom: calc(7px * var(--sheet-scale, 1));
 }
 
 .physical-block .line-field {
@@ -764,13 +764,13 @@ button:disabled {
 }
 
 .resistance-block {
-  margin-top: 7px;
+  margin-top: calc(7px * var(--sheet-scale, 1));
 }
 
 .resistance-grid {
   display: grid;
   grid-template-columns: repeat(9, minmax(0, 1fr));
-  gap: 5px;
+  gap: calc(5px * var(--sheet-scale, 1));
 }
 
 .resistance-field {
@@ -780,9 +780,9 @@ button:disabled {
   align-items: end;
   gap: 2px;
   color: var(--ink);
-  font-family: "Segoe Print", "Comic Sans MS", cursive;
+  font-family: inherit;
   font-size: 11px;
-  font-style: italic;
+  font-style: normal;
 }
 
 .resistance-field > span:first-child {
@@ -813,7 +813,7 @@ button:disabled {
 
 .stats-block {
   min-width: 0;
-  margin-top: 23px;
+  margin-top: calc(23px * var(--sheet-scale, 1));
 }
 
 .stat-matrix {
@@ -866,11 +866,11 @@ button:disabled {
 }
 
 .stat-heading {
-  padding: 0 1px 5px;
+  padding: 0 1px calc(5px * var(--sheet-scale, 1));
   color: var(--ink);
-  font-family: "Segoe Print", "Comic Sans MS", cursive;
+  font-family: Georgia, "Times New Roman", serif;
   font-size: 11px;
-  font-style: italic;
+  font-style: normal;
   text-align: center;
 }
 
@@ -879,9 +879,9 @@ button:disabled {
   align-items: center;
   padding-right: 4px;
   color: var(--ink);
-  font-family: "Segoe Print", "Comic Sans MS", cursive;
+  font-family: Georgia, "Times New Roman", serif;
   font-size: 11px;
-  font-style: italic;
+  font-style: normal;
   white-space: nowrap;
 }
 

@@ -557,7 +557,7 @@ function installPageResize() {
 function observeSheetScale() {
   if (!OBR.isAvailable) return;
   const updateScale = () => {
-    const scale = Math.max(1, appShell.clientWidth / MIN_POPOVER_WIDTH);
+    const scale = Math.max(1, Math.min(1.4, appShell.clientWidth / MIN_POPOVER_WIDTH));
     document.documentElement.style.setProperty("--sheet-scale", String(scale));
   };
   new ResizeObserver(updateScale).observe(appShell);
