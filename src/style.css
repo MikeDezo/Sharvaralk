@@ -489,6 +489,17 @@ button:disabled {
   text-align: center;
 }
 
+.skill-value-input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.skill-value-input[type="number"]::-webkit-inner-spin-button,
+.skill-value-input[type="number"]::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
 .skill-total-output {
   display: flex;
   align-items: center;
