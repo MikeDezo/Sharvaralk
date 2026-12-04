@@ -9,6 +9,11 @@ const ROLL_HISTORY_PAGE_ID = "roll-history";
 const MIN_POPOVER_WIDTH = 760;
 const MIN_POPOVER_HEIGHT = 780;
 const STAT_COLUMNS = ["C.C.", "C.T.", "FOR", "END", "ATT", "AGI", "P.V.", "SAG", "INI", "INT", "S.F.", "F.M.", "C.D.", "Soc."];
+const EQUIPMENT_SLOT_OPTIONS = [
+  "Tête", "Cou", "Épaule Droite", "Épaule Gauche", "Bras Droit", "Bras Gauche",
+  "Main Droite", "Main Gauche", "Torse", "Dos", "Ceinture", "Cuisse Droite",
+  "Cuisse Gauche", "Jambe Droite", "Jambe Gauche", "Pied Droit", "Pied Gauche", "Autre"
+];
 const tableSortStates = new Map();
 const pages = [
   {
@@ -30,6 +35,7 @@ const pages = [
           widths: [10, 40, 50],
           storageColumns: [1, 0, 3],
           dynamicRows: true,
+          sortable: true,
           rowCountKey: "equipment-inventory-row-count"
         }
       },
@@ -39,8 +45,11 @@ const pages = [
         columnSpan: 3,
         table: {
           columns: ["Emplacement", "Objet", "Notes"],
-          rows: ["Main droite", "Main gauche", "Ceinture", "Dos", "Cou", "Doigt", "Tête", "Autre"],
-          widths: ["small", "wide", "wide"]
+          rows: 8,
+          columnOptions: { 0: EQUIPMENT_SLOT_OPTIONS },
+          widths: ["small", "wide", "wide"],
+          dynamicRows: true,
+          rowCountKey: "equipment-worn-row-count"
         }
       },
       {
@@ -1425,7 +1434,7 @@ function renderTable(section, pageId, sectionIndex, character) {
   const grid = document.createElement("div");
   grid.className = `sheet-table${table.paired ? " sheet-table-paired" : ""}`;
   grid.style.setProperty("--column-count", String(table.columns.length));
-  grid.style.setProperty("--column-widths", table.widths.map((width) => typeof width === "number" ? `${width}%` : width === "small" ? "0.68fr" : "1.4fr").join(" "));
+  grid.style.setProperty("--column-widths", getTableGridTemplate(table));
 
   for (const [index, title] of table.columns.entries()) {
     const heading = document.createElement("span");
@@ -1458,13 +1467,18 @@ function renderTable(section, pageId, sectionIndex, character) {
   return grid;
 }
 
+function getTableGridTemplate(table) {
+  return table.widths.map((width) => typeof width === "number" ? `${width}%` : width === "small" ? "0.68fr" : "1.4fr").join(" ");
+}
+
 function renderDynamicTable(section, pageId, sectionIndex, character) {
   const table = section.table;
   const countKey = table.rowCountKey ?? `${pageId}-table-${sectionIndex}-row-count`;
   const savedCount = Number(character.fields[countKey]);
-  const rowCount = Number.isInteger(savedCount) && savedCount >= 0 ? savedCount : table.rows;
+  const defaultRowCount = typeof table.rows === "number" ? table.rows : table.rows.length;
+  const rowCount = Number.isInteger(savedCount) && savedCount >= 0 ? savedCount : defaultRowCount;
   const storedColumns = table.storageColumns ?? table.columns.map((_, index) => index);
-  const sortState = tableSortStates.get(character.id);
+  const sortState = table.sortable ? tableSortStates.get(character.id) : null;
   const tableElement = document.createElement("div");
   tableElement.className = "inventory-table";
 
@@ -1474,8 +1488,16 @@ function renderDynamicTable(section, pageId, sectionIndex, character) {
   headerActionSpacer.setAttribute("aria-hidden", "true");
   const headerColumns = document.createElement("div");
   headerColumns.className = "inventory-data-grid";
-  headerColumns.style.setProperty("--inventory-column-widths", table.widths.map((width) => `${width}%`).join(" "));
+  headerColumns.style.setProperty("--inventory-column-widths", getTableGridTemplate(table));
   for (const [column, title] of table.columns.entries()) {
+    if (!table.sortable) {
+      const heading = document.createElement("span");
+      heading.className = `table-heading${table.widths[column] === "small" ? " is-small" : ""}`;
+      heading.textContent = title;
+      headerColumns.append(heading);
+      continue;
+    }
+
     const sortButton = document.createElement("button");
     sortButton.className = "inventory-sort-button";
     sortButton.type = "button";
@@ -1530,7 +1552,7 @@ function renderDynamicTable(section, pageId, sectionIndex, character) {
     deleteButton.type = "button";
     deleteButton.textContent = "×";
     deleteButton.disabled = rowCount <= 1;
-    deleteButton.setAttribute("aria-label", `Supprimer la ligne ${row + 1} de l'inventaire`);
+    deleteButton.setAttribute("aria-label", `Supprimer la ligne ${row + 1} de la section « ${section.title} »`);
     deleteButton.addEventListener("click", () => {
       for (let currentRow = row; currentRow < rowCount - 1; currentRow += 1) {
         for (const storageColumn of storedColumns) {
@@ -1550,18 +1572,38 @@ function renderDynamicTable(section, pageId, sectionIndex, character) {
 
     const columns = document.createElement("div");
     columns.className = "inventory-data-grid";
-    columns.style.setProperty("--inventory-column-widths", table.widths.map((width) => `${width}%`).join(" "));
+    columns.style.setProperty("--inventory-column-widths", getTableGridTemplate(table));
     for (const [column, title] of table.columns.entries()) {
       const storageColumn = storedColumns[column];
       const fieldKey = `${pageId}-table-${sectionIndex}-${row}-${storageColumn}`;
-      const input = document.createElement("input");
+      const options = table.columnOptions?.[column];
+      const input = document.createElement(options ? "select" : "input");
       input.className = "table-input";
-      input.type = "text";
       input.dataset.field = fieldKey;
       input.setAttribute("aria-label", `${section.title}, ligne ${row + 1}, ${title}`);
-      if (table.widths[column] <= 10) input.classList.add("is-small");
-      input.value = character.fields[fieldKey] ?? "";
-      input.addEventListener("input", () => {
+      if (table.widths[column] === "small" || (typeof table.widths[column] === "number" && table.widths[column] <= 10)) {
+        input.classList.add("is-small");
+      }
+      if (options) {
+        const placeholder = document.createElement("option");
+        placeholder.value = "";
+        placeholder.textContent = "—";
+        input.append(placeholder);
+        for (const optionValue of options) {
+          const option = document.createElement("option");
+          option.value = optionValue;
+          option.textContent = optionValue;
+          input.append(option);
+        }
+      } else {
+        input.type = "text";
+      }
+      const savedValue = character.fields[fieldKey];
+      const defaultValue = options ? table.defaults?.[row] ?? "" : "";
+      input.value = options && savedValue
+        ? options.find((option) => option.toLocaleLowerCase("fr") === savedValue.toLocaleLowerCase("fr")) ?? savedValue
+        : savedValue ?? defaultValue;
+      input.addEventListener(options ? "change" : "input", () => {
         character.fields[fieldKey] = input.value;
         saveState(character);
       });
