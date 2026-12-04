@@ -1057,6 +1057,10 @@ button:disabled {
   grid-column: span 3;
 }
 
+.section-list-equipment > .sheet-card-span-4 {
+  grid-column: 1 / -1;
+}
+
 .sheet-card {
   min-width: 0;
   padding: 12px;
@@ -1220,6 +1224,10 @@ button:disabled {
   color: var(--accent-light);
 }
 
+.inventory-sort-button.is-small {
+  text-align: center;
+}
+
 .inventory-row-delete {
   width: 24px;
   height: 24px;
@@ -1244,6 +1252,44 @@ button:disabled {
 
 .inventory-add-row {
   justify-self: start;
+}
+
+.weapon-roll-control {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.weapon-roll-button {
+  width: 100%;
+  min-width: 0;
+  height: 27px;
+  padding: 0 2px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface-raised);
+  color: var(--ink);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.weapon-roll-button:hover:not(:disabled) {
+  border-color: var(--accent-light);
+  color: var(--accent-light);
+}
+
+.weapon-roll-button:disabled {
+  cursor: wait;
+}
+
+.weapon-roll-result {
+  min-height: 12px;
+  color: var(--accent-light);
+  font-size: 9px;
+  line-height: 1;
+  text-align: center;
 }
 
 .table-heading {
@@ -1356,6 +1402,10 @@ button:disabled {
   }
 
   .section-list-equipment > .sheet-card-span-3 {
+    grid-column: 1 / -1;
+  }
+
+  .section-list-equipment > .sheet-card-span-4 {
     grid-column: 1 / -1;
   }
 

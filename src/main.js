@@ -28,7 +28,24 @@ const pages = [
     subtitle: "Inventaire & matériel",
     sections: [
       {
+        title: "Armes",
+        tableIndex: 4,
+        table: {
+          columns: ["Armes", "Dégât", "Roll", "Description"],
+          rows: 8,
+          widths: [20, 15, 5, 60],
+          storageColumns: [0, 1, null, 3],
+          dynamicRows: true,
+          rowCountKey: "equipment-weapons-row-count",
+          rollColumn: 2,
+          formulaColumn: 1,
+          placeholders: { 1: "1d8+2" }
+        }
+      },
+      {
         title: "Sac à dos",
+        tableIndex: 0,
+        columnSpan: 4,
         table: {
           columns: ["Qte", "Objet", "Description"],
           rows: 12,
@@ -838,13 +855,13 @@ function checkDicePlusReady() {
   });
 }
 
-function requestDicePlusRoll(rollId, playerId, playerName, rollTarget, receiveResult = true) {
+function requestDicePlusRoll(rollId, playerId, playerName, rollTarget, receiveResult = true, diceNotation = "1d100") {
   const request = {
     rollId,
     playerId,
     playerName,
     rollTarget,
-    diceNotation: "1d100",
+    diceNotation,
     showResults: true,
     timestamp: Date.now(),
     source: DICE_PLUS_SOURCE
@@ -873,8 +890,8 @@ function requestDicePlusRoll(rollId, playerId, playerName, rollTarget, receiveRe
       const data = event.data;
       if (!data || typeof data !== "object" || data.rollId !== rollId) return;
       const totalValue = data.result?.totalValue;
-      if (!Number.isInteger(totalValue) || totalValue < 1 || totalValue > 100) {
-        finish(new Error("Dice+ returned an invalid D100 result."));
+      if (!Number.isFinite(totalValue) || (diceNotation === "1d100" && (!Number.isInteger(totalValue) || totalValue < 1 || totalValue > 100))) {
+        finish(new Error("Dice+ returned an invalid dice result."));
         return;
       }
       finish(null, totalValue);
@@ -888,6 +905,57 @@ function requestDicePlusRoll(rollId, playerId, playerName, rollTarget, receiveRe
     void OBR.broadcast.sendMessage("dice-plus/roll-request", request, { destination: "ALL" })
       .catch((error) => finish(error));
   });
+}
+
+function normalizeDiceFormula(formula) {
+  const notation = formula.replace(/\s+/g, "");
+  const formulaPattern = /^(?:[1-9]\d*)?d(?:[1-9]\d*|%)(?:[+-](?:(?:[1-9]\d*)?d(?:[1-9]\d*|%)|\d+(?:\.\d+)?))*$/i;
+  return notation.length <= 64 && formulaPattern.test(notation) ? notation : null;
+}
+
+async function rollDiceFormula(button, formula, resultOutput) {
+  if (button.disabled) return;
+  const notation = normalizeDiceFormula(formula);
+  if (!notation) {
+    const message = "Formule de dégâts invalide. Exemple : 1d8+2.";
+    resultOutput.textContent = "!";
+    resultOutput.title = message;
+    showStatus(message, true);
+    return;
+  }
+
+  button.disabled = true;
+  button.setAttribute("aria-busy", "true");
+  resultOutput.textContent = "…";
+  resultOutput.title = "";
+  try {
+    if (!OBR.isAvailable) throw new Error("Les jets Dice+ sont disponibles dans Owlbear Rodeo uniquement.");
+    if (!(await checkDicePlusReady())) throw new Error("Dice+ n'est pas chargé ou n'a pas répondu.");
+
+    const [playerId, playerName] = await Promise.all([
+      OBR.player.getId(),
+      OBR.player.getName()
+    ]);
+    const result = await requestDicePlusRoll(
+      `weapon:${crypto.randomUUID()}`,
+      playerId,
+      playerName,
+      "everyone",
+      true,
+      notation
+    );
+    resultOutput.textContent = String(result);
+    resultOutput.title = `${notation} = ${result}`;
+    showStatus(`Dégâts ${notation} : ${result}`);
+  } catch (error) {
+    const message = `Jet de dégâts impossible : ${error.message}`;
+    resultOutput.textContent = "!";
+    resultOutput.title = message;
+    showStatus(message, true);
+  } finally {
+    button.disabled = false;
+    button.removeAttribute("aria-busy");
+  }
 }
 
 function setRollResult(output, message, outcomeClass) {
@@ -1477,7 +1545,8 @@ function renderDynamicTable(section, pageId, sectionIndex, character) {
   const savedCount = Number(character.fields[countKey]);
   const defaultRowCount = typeof table.rows === "number" ? table.rows : table.rows.length;
   const rowCount = Number.isInteger(savedCount) && savedCount >= 0 ? savedCount : defaultRowCount;
-  const storedColumns = table.storageColumns ?? table.columns.map((_, index) => index);
+  const storageColumns = table.storageColumns ?? table.columns.map((_, index) => index);
+  const storedColumns = storageColumns.filter(Number.isInteger);
   const sortState = table.sortable ? tableSortStates.get(character.id) : null;
   const tableElement = document.createElement("div");
   tableElement.className = "inventory-table";
@@ -1492,7 +1561,9 @@ function renderDynamicTable(section, pageId, sectionIndex, character) {
   for (const [column, title] of table.columns.entries()) {
     if (!table.sortable) {
       const heading = document.createElement("span");
-      heading.className = `table-heading${table.widths[column] === "small" ? " is-small" : ""}`;
+      const isSmall = table.widths[column] === "small" ||
+        (typeof table.widths[column] === "number" && table.widths[column] <= 10);
+      heading.className = `table-heading${isSmall ? " is-small" : ""}`;
       heading.textContent = title;
       headerColumns.append(heading);
       continue;
@@ -1501,6 +1572,9 @@ function renderDynamicTable(section, pageId, sectionIndex, character) {
     const sortButton = document.createElement("button");
     sortButton.className = "inventory-sort-button";
     sortButton.type = "button";
+    if (table.widths[column] === "small" || (typeof table.widths[column] === "number" && table.widths[column] <= 10)) {
+      sortButton.classList.add("is-small");
+    }
     const isSorted = sortState?.column === column;
     sortButton.textContent = `${title}${isSorted ? sortState.ascending ? " ↑" : " ↓" : ""}`;
     sortButton.setAttribute("aria-label", `Trier par ${title}${isSorted ? `, ordre ${sortState.ascending ? "croissant" : "décroissant"}` : ""}`);
@@ -1574,7 +1648,27 @@ function renderDynamicTable(section, pageId, sectionIndex, character) {
     columns.className = "inventory-data-grid";
     columns.style.setProperty("--inventory-column-widths", getTableGridTemplate(table));
     for (const [column, title] of table.columns.entries()) {
-      const storageColumn = storedColumns[column];
+      if (column === table.rollColumn) {
+        const control = document.createElement("div");
+        control.className = "weapon-roll-control";
+        const rollButton = document.createElement("button");
+        rollButton.className = "weapon-roll-button";
+        rollButton.type = "button";
+        rollButton.textContent = "Roll";
+        rollButton.setAttribute("aria-label", `Lancer les dégâts de la ligne ${row + 1}`);
+        const result = document.createElement("output");
+        result.className = "weapon-roll-result";
+        result.setAttribute("aria-live", "polite");
+        const formulaKey = `${pageId}-table-${sectionIndex}-${row}-${storageColumns[table.formulaColumn]}`;
+        rollButton.addEventListener("click", () => {
+          void rollDiceFormula(rollButton, character.fields[formulaKey] ?? "", result);
+        });
+        control.append(rollButton, result);
+        columns.append(control);
+        continue;
+      }
+
+      const storageColumn = storageColumns[column] ?? column;
       const fieldKey = `${pageId}-table-${sectionIndex}-${row}-${storageColumn}`;
       const options = table.columnOptions?.[column];
       const input = document.createElement(options ? "select" : "input");
@@ -1597,6 +1691,7 @@ function renderDynamicTable(section, pageId, sectionIndex, character) {
         }
       } else {
         input.type = "text";
+        input.placeholder = table.placeholders?.[column] ?? "";
       }
       const savedValue = character.fields[fieldKey];
       const defaultValue = options ? table.defaults?.[row] ?? "" : "";
