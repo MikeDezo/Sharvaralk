@@ -32,7 +32,7 @@ const pages = [
         tableIndex: 4,
         table: {
           columns: ["Armes", "Dégât", "Roll", "Description"],
-          rows: 8,
+          rows: 2,
           widths: [20, 15, 5, 60],
           storageColumns: [0, 1, null, 3],
           dynamicRows: true,
@@ -48,7 +48,7 @@ const pages = [
         columnSpan: 4,
         table: {
           columns: ["Qte", "Objet", "Description"],
-          rows: 12,
+          rows: 2,
           widths: [10, 40, 50],
           storageColumns: [1, 0, 3],
           dynamicRows: true,
@@ -62,7 +62,7 @@ const pages = [
         columnSpan: 3,
         table: {
           columns: ["Emplacement", "Objet", "Notes"],
-          rows: 8,
+          rows: 2,
           columnOptions: { 0: EQUIPMENT_SLOT_OPTIONS },
           widths: ["small", "wide", "wide"],
           dynamicRows: true,
