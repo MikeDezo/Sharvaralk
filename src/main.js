@@ -24,9 +24,10 @@ const pages = [
       {
         title: "Sac à dos",
         table: {
-          columns: ["Objet", "Quantité", "Poids", "Détails"],
+          columns: ["Qte", "Objet", "Description"],
           rows: 12,
-          widths: ["wide", "small", "small", "wide"]
+          widths: [10, 40, 50],
+          storageColumns: [1, 0, 3]
         }
       },
       {
@@ -395,6 +396,17 @@ function migrateCharacterFields(character) {
       character.fields[newKey] = character.fields[oldKey];
     }
   }
+}
+
+function removeBackpackWeightFields(character) {
+  let changed = false;
+  for (const key of Object.keys(character.fields)) {
+    if (/^equipment-table-0-\d+-2$/.test(key)) {
+      delete character.fields[key];
+      changed = true;
+    }
+  }
+  return changed;
 }
 
 let state = { activeId: "", characters: [] };
@@ -1406,26 +1418,27 @@ function renderTable(section, pageId, sectionIndex, character) {
   const grid = document.createElement("div");
   grid.className = `sheet-table${table.paired ? " sheet-table-paired" : ""}`;
   grid.style.setProperty("--column-count", String(table.columns.length));
-  grid.style.setProperty("--column-widths", table.widths.map((width) => width === "small" ? "0.68fr" : "1.4fr").join(" "));
+  grid.style.setProperty("--column-widths", table.widths.map((width) => typeof width === "number" ? `${width}%` : width === "small" ? "0.68fr" : "1.4fr").join(" "));
 
   for (const [index, title] of table.columns.entries()) {
     const heading = document.createElement("span");
     heading.className = "table-heading";
     heading.textContent = title;
-    if (table.widths[index] === "small") heading.classList.add("is-small");
+    if (table.widths[index] === "small" || (typeof table.widths[index] === "number" && table.widths[index] <= 10)) heading.classList.add("is-small");
     grid.append(heading);
   }
 
   const rowCount = typeof table.rows === "number" ? table.rows : table.rows.length;
   for (let row = 0; row < rowCount; row += 1) {
     for (let column = 0; column < table.columns.length; column += 1) {
-      const fieldKey = `${pageId}-table-${sectionIndex}-${row}-${column}`;
+      const storageColumn = table.storageColumns?.[column] ?? column;
+      const fieldKey = `${pageId}-table-${sectionIndex}-${row}-${storageColumn}`;
       const input = document.createElement("input");
       input.className = "table-input";
       input.type = "text";
       input.dataset.field = fieldKey;
       input.setAttribute("aria-label", `${section.title}, ligne ${row + 1}, ${table.columns[column]}`);
-      if (table.widths[column] === "small") input.classList.add("is-small");
+      if (table.widths[column] === "small" || (typeof table.widths[column] === "number" && table.widths[column] <= 10)) input.classList.add("is-small");
       if (table.paired && column === 2) input.classList.add("pair-divider");
       input.value = character.fields[fieldKey] ?? (typeof table.rows === "number" ? "" : table.rows[row] ?? "");
       input.addEventListener("input", () => {
@@ -1926,6 +1939,14 @@ async function initializeStorage() {
     } catch (error) {
       state = { activeId: "", characters: [] };
       showStatus(`Fiche non chargée : ${error.message}`, true);
+    }
+  }
+  const charactersWithRemovedWeights = state.characters.filter(removeBackpackWeightFields);
+  if (storageReady && charactersWithRemovedWeights.length > 0) {
+    if (storageMode === "local") {
+      saveState();
+    } else {
+      charactersWithRemovedWeights.forEach((character) => saveState(character));
     }
   }
   renderCharacterSelect();
