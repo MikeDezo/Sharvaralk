@@ -32,6 +32,7 @@ const pages = [
       {
         title: "Équipement porté",
         tableIndex: 2,
+        columnSpan: 2,
         table: {
           columns: ["Emplacement", "Objet", "Notes"],
           rows: ["Main droite", "Main gauche", "Ceinture", "Dos", "Cou", "Doigt", "Tête", "Autre"],
@@ -39,14 +40,21 @@ const pages = [
         }
       },
       {
-        title: "Monnaie & bourses",
+        title: "Sacoches & valeurs",
         fields: [
-          ["gold", "Pièces d'or", "number"],
-          ["silver", "Pièces d'argent", "number"],
-          ["copper", "Pièces de cuivre", "number"],
           ["gems", "Gemmes / valeurs", "text", "large"],
-          ["pouch-one", "Bourse 1", "text", "large"],
-          ["pouch-two", "Bourse 2", "text", "large"]
+          ["pouch-one", "Bourse 1", "text"],
+          ["pouch-two", "Bourse 2", "text"]
+        ]
+      },
+      {
+        title: "Monnaie & bourses",
+        fieldColumns: 1,
+        fields: [
+          ["platinum", "Platine", "number"],
+          ["gold", "Or", "number"],
+          ["silver", "Argent", "number"],
+          ["copper", "Cuivre", "number"]
         ]
       }
     ]
@@ -1761,6 +1769,7 @@ function renderPage(pageId) {
   for (const [index, section] of sections.entries()) {
     const card = document.createElement("section");
     card.className = "sheet-card";
+    if (section.columnSpan) card.classList.add(`sheet-card-span-${section.columnSpan}`);
     if (page.dynamicCollection) {
       const cardHeading = document.createElement("div");
       cardHeading.className = "dynamic-card-heading";
@@ -1787,6 +1796,7 @@ function renderPage(pageId) {
     if (section.fields) {
       const fields = document.createElement("div");
       fields.className = "field-grid";
+      if (section.fieldColumns === 1) fields.classList.add("field-grid-single-column");
       for (const field of section.fields) fields.append(renderField(field, character));
       card.append(fields);
     }

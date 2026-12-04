@@ -1045,8 +1045,16 @@ button:disabled {
   grid-template-columns: minmax(0, 1fr);
 }
 
+.section-list-equipment {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
 .section-list-equipment > .sheet-card:first-child {
   grid-column: 1 / -1;
+}
+
+.section-list-equipment > .sheet-card-span-2 {
+  grid-column: span 2;
 }
 
 .sheet-card {
@@ -1115,6 +1123,10 @@ button:disabled {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 9px 10px;
+}
+
+.field-grid-single-column {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .field {
@@ -1274,6 +1286,14 @@ button:disabled {
 
   .section-list {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .section-list-equipment {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .section-list-equipment > .sheet-card-span-2 {
+    grid-column: 1 / -1;
   }
 
   .skills-columns {
