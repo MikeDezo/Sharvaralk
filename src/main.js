@@ -32,7 +32,7 @@ const pages = [
       {
         title: "Équipement porté",
         tableIndex: 2,
-        columnSpan: 2,
+        columnSpan: 3,
         table: {
           columns: ["Emplacement", "Objet", "Notes"],
           rows: ["Main droite", "Main gauche", "Ceinture", "Dos", "Cou", "Doigt", "Tête", "Autre"],

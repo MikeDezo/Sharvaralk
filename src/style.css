@@ -1053,8 +1053,8 @@ button:disabled {
   grid-column: 1 / -1;
 }
 
-.section-list-equipment > .sheet-card-span-2 {
-  grid-column: span 2;
+.section-list-equipment > .sheet-card-span-3 {
+  grid-column: span 3;
 }
 
 .sheet-card {
@@ -1292,7 +1292,7 @@ button:disabled {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .section-list-equipment > .sheet-card-span-2 {
+  .section-list-equipment > .sheet-card-span-3 {
     grid-column: 1 / -1;
   }
 
