@@ -1045,6 +1045,10 @@ button:disabled {
   grid-template-columns: minmax(0, 1fr);
 }
 
+.section-list-equipment > .sheet-card:first-child {
+  grid-column: 1 / -1;
+}
+
 .sheet-card {
   min-width: 0;
   padding: 12px;

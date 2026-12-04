@@ -30,18 +30,8 @@ const pages = [
         }
       },
       {
-        title: "Armure & emplacements",
-        fields: [
-          ["armor-head", "Tête", "text"],
-          ["armor-torso", "Torse", "text"],
-          ["armor-arms", "Bras", "text"],
-          ["armor-legs", "Jambes", "text"],
-          ["shield", "Bouclier", "text"],
-          ["body-notes", "Notes d'armure", "text", "large"]
-        ]
-      },
-      {
         title: "Équipement porté",
+        tableIndex: 2,
         table: {
           columns: ["Emplacement", "Objet", "Notes"],
           rows: ["Main droite", "Main gauche", "Ceinture", "Dos", "Cou", "Doigt", "Tête", "Autre"],
@@ -1761,7 +1751,7 @@ function renderPage(pageId) {
   content.append(heading);
 
   const sectionList = document.createElement("div");
-  sectionList.className = `section-list${page.dynamicCollection ? " section-list-dynamic" : ""}`;
+  sectionList.className = `section-list${page.dynamicCollection ? " section-list-dynamic" : ""}${page.id === "equipment" ? " section-list-equipment" : ""}`;
   const sections = page.dynamicCollection
     ? Array.from(
       { length: getDynamicCollectionCount(character, page.dynamicCollection) },
@@ -1800,7 +1790,7 @@ function renderPage(pageId) {
       for (const field of section.fields) fields.append(renderField(field, character));
       card.append(fields);
     }
-    if (section.table) card.append(renderTable(section, page.id, index, character));
+    if (section.table) card.append(renderTable(section, page.id, section.tableIndex ?? index, character));
     sectionList.append(card);
   }
   content.append(sectionList);
