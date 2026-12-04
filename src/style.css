@@ -1045,6 +1045,247 @@ button:disabled {
   grid-template-columns: minmax(0, 1fr);
 }
 
+.equipment-sheet {
+  display: grid;
+  gap: 12px;
+}
+
+.equipment-upper {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+  align-items: start;
+  gap: 12px;
+}
+
+.equipment-right-column {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+}
+
+.equipment-inventory .sheet-table {
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+}
+
+.equipment-inventory .table-heading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.equipment-inventory .table-input {
+  height: 20px;
+  padding: 0 3px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+}
+
+.equipment-inventory .table-input:focus,
+.equipment-worn .table-input:focus {
+  border-color: var(--accent-light);
+  box-shadow: 0 0 0 1px rgb(229 114 134 / 20%);
+}
+
+.equipment-armor {
+  position: relative;
+  min-height: 390px;
+  overflow: hidden;
+}
+
+.equipment-armor h3,
+.equipment-regions,
+.equipment-armor-legend,
+.equipment-armor > .field {
+  position: relative;
+  z-index: 1;
+}
+
+.equipment-skeleton {
+  position: absolute;
+  top: 28px;
+  right: 3px;
+  width: 52%;
+  height: 350px;
+  object-fit: contain;
+  filter: grayscale(1);
+  mix-blend-mode: screen;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.equipment-armor-legend,
+.equipment-region {
+  display: grid;
+  width: 78%;
+  grid-template-columns: minmax(42px, 1fr) 36px 36px;
+  align-items: center;
+  gap: 4px;
+}
+
+.equipment-armor-legend {
+  margin: 0 0 3px;
+  color: var(--muted);
+  font-size: 9px;
+  font-style: italic;
+  text-align: center;
+}
+
+.equipment-region {
+  position: relative;
+  min-height: 43px;
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.equipment-region::after {
+  position: absolute;
+  right: -24%;
+  width: 21%;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  content: "➝";
+  font-family: sans-serif;
+  font-size: 13px;
+  line-height: 0;
+  text-align: right;
+}
+
+.equipment-armor-input {
+  width: 100%;
+  height: 27px;
+  padding: 0 2px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  outline: 0;
+  background: var(--field);
+  color: var(--ink);
+  font-size: 11px;
+  text-align: center;
+}
+
+.equipment-armor-input:focus,
+.equipment-line-field input:focus,
+.equipment-coins input:focus,
+.equipment-pouch-input:focus {
+  border-color: var(--accent-light);
+  box-shadow: 0 0 0 2px rgb(165 34 60 / 20%);
+}
+
+.equipment-armor > .field {
+  width: 78%;
+  margin-top: 5px;
+}
+
+.equipment-details {
+  padding-bottom: 7px;
+}
+
+.equipment-line-field {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+  margin-top: 7px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.equipment-line-field input {
+  width: 100%;
+  min-width: 0;
+  height: 27px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  outline: 0;
+  background: var(--field);
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.equipment-coins {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 10px;
+}
+
+.equipment-coins label {
+  display: grid;
+  grid-template-columns: 55px minmax(0, 1fr);
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.equipment-coins input {
+  width: 100%;
+  height: 28px;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  outline: 0;
+  background: var(--field);
+  color: var(--ink);
+}
+
+.equipment-lower {
+  display: grid;
+  grid-template-columns: minmax(100px, 0.45fr) minmax(0, 1.5fr) minmax(100px, 0.45fr);
+  align-items: end;
+  gap: 12px;
+}
+
+.equipment-pack-art,
+.equipment-ranger-art {
+  display: block;
+  width: 100%;
+  max-height: 210px;
+  object-fit: contain;
+  filter: grayscale(1);
+  mix-blend-mode: screen;
+  opacity: 0.78;
+}
+
+.equipment-pouches {
+  min-width: 0;
+}
+
+.equipment-pouch-input {
+  display: block;
+  width: 94%;
+  height: 24px;
+  margin: 0 auto;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.equipment-worn summary {
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.equipment-worn .sheet-table {
+  margin-top: 10px;
+}
+
 .sheet-card {
   position: relative;
   min-width: 0;
@@ -1291,6 +1532,21 @@ button:disabled {
 
   .section-list {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .equipment-upper {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .equipment-lower {
+    grid-template-columns: minmax(65px, 0.4fr) minmax(0, 1.6fr);
+    gap: 8px;
+  }
+
+  .equipment-ranger-art {
+    grid-column: 1 / -1;
+    justify-self: end;
+    width: 42%;
   }
 
   .skills-columns {
