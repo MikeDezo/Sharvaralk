@@ -40,14 +40,6 @@ const pages = [
         }
       },
       {
-        title: "Sacoches & valeurs",
-        fields: [
-          ["gems", "Gemmes / valeurs", "text", "large"],
-          ["pouch-one", "Bourse 1", "text"],
-          ["pouch-two", "Bourse 2", "text"]
-        ]
-      },
-      {
         title: "Monnaie & bourses",
         fieldColumns: 1,
         fields: [
