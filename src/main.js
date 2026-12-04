@@ -20,12 +20,13 @@ const pages = [
     id: "equipment",
     title: "Équipement",
     subtitle: "Inventaire & matériel",
+    layout: "equipment",
     sections: [
       {
         title: "Sac à dos",
         table: {
           columns: ["Objet", "Quantité", "Poids", "Détails"],
-          rows: 12,
+          rows: 28,
           widths: ["wide", "small", "small", "wide"]
         }
       },
@@ -1448,6 +1449,136 @@ function renderTable(section, pageId, sectionIndex, character) {
   return grid;
 }
 
+function renderEquipmentInput(key, label, character, className = "") {
+  const input = document.createElement("input");
+  input.className = className;
+  input.type = "text";
+  input.id = `${character.id}-${key}`;
+  input.name = key;
+  input.setAttribute("aria-label", label);
+  input.value = character.fields[key] ?? "";
+  bindFieldInput(input, key, character);
+  return input;
+}
+
+function renderEquipmentField(key, label, character, className = "") {
+  const field = document.createElement("label");
+  field.className = `equipment-line-field${className ? ` ${className}` : ""}`;
+  field.textContent = label;
+  field.append(renderEquipmentInput(key, label, character));
+  return field;
+}
+
+function renderEquipmentRegion(key, label, character) {
+  const row = document.createElement("div");
+  row.className = "equipment-region";
+  const name = document.createElement("span");
+  name.textContent = label;
+  const base = renderEquipmentInput(`armor-${key}`, `${label}, base`, character, "equipment-armor-input");
+  const total = renderEquipmentInput(`armor-${key}-total`, `${label}, total`, character, "equipment-armor-input");
+  row.append(name, base, total);
+  return row;
+}
+
+function renderEquipmentSheet(character, page) {
+  const sheet = document.createElement("div");
+  sheet.className = "equipment-sheet";
+
+  const upper = document.createElement("div");
+  upper.className = "equipment-upper";
+
+  const backpack = document.createElement("section");
+  backpack.className = "equipment-backpack";
+  const backpackTitle = makeSectionHeading("Sac à dos");
+  backpack.append(backpackTitle, renderTable(page.sections[0], page.id, 0, character));
+  upper.append(backpack);
+
+  const rightColumn = document.createElement("div");
+  rightColumn.className = "equipment-right-column";
+  const armor = document.createElement("section");
+  armor.className = "equipment-armor";
+  const skeleton = document.createElement("img");
+  skeleton.className = "equipment-skeleton";
+  skeleton.src = new URL("../assets/Squelette.png", import.meta.url).href;
+  skeleton.alt = "";
+  skeleton.setAttribute("aria-hidden", "true");
+  const armorRows = document.createElement("div");
+  armorRows.className = "equipment-regions";
+  for (const [key, label] of [["head", "Tête"], ["torso", "Corps"], ["arms", "Bras"], ["legs", "Jambes"], ["feet", "Pieds"]]) {
+    armorRows.append(renderEquipmentRegion(key, label, character));
+  }
+  const armorLegend = document.createElement("div");
+  armorLegend.className = "equipment-armor-legend";
+  armorLegend.innerHTML = "<span></span><span>Base</span><span>Total</span>";
+  armor.append(skeleton, armorLegend, armorRows);
+  armor.append(
+    renderEquipmentField("shield", "Bouclier", character, "equipment-armor-note"),
+    renderEquipmentField("body-notes", "Notes d'armure", character, "equipment-armor-note")
+  );
+  rightColumn.append(armor);
+
+  const details = document.createElement("section");
+  details.className = "equipment-details";
+  for (const [key, label] of [
+    ["equipment-sheath", "Fourreau"],
+    ["equipment-gain", "Gain"],
+    ["equipment-quiver", "Carquois"],
+    ["equipment-belt", "Ceinture"]
+  ]) {
+    details.append(renderEquipmentField(key, label, character));
+  }
+
+  const currency = document.createElement("div");
+  currency.className = "equipment-currency";
+  const purseTitle = makeSectionHeading("Bourse");
+  const coins = document.createElement("div");
+  coins.className = "equipment-coins";
+  for (const [key, label] of [["gold", "Or"], ["silver", "Argent"], ["copper", "Cuivre"]]) {
+    const coin = document.createElement("label");
+    coin.textContent = label;
+    coin.append(renderEquipmentInput(key, `Bourse, ${label}`, character));
+    coins.append(coin);
+  }
+  currency.append(purseTitle, coins);
+  rightColumn.append(details, currency);
+  rightColumn.append(renderEquipmentField("gems", "Valeurs / gemmes", character, "equipment-gems"));
+  upper.append(rightColumn);
+  sheet.append(upper);
+
+  const worn = document.createElement("details");
+  worn.className = "equipment-worn";
+  const wornTitle = document.createElement("summary");
+  wornTitle.textContent = "Équipement porté";
+  worn.append(wornTitle, renderTable(page.sections[2], page.id, 2, character));
+  sheet.append(worn);
+
+  const lower = document.createElement("section");
+  lower.className = "equipment-lower";
+  const packArt = document.createElement("img");
+  packArt.className = "equipment-pack-art";
+  packArt.src = new URL("../assets/Sac.png", import.meta.url).href;
+  packArt.alt = "Sac à dos et matériel";
+  const pouches = document.createElement("div");
+  pouches.className = "equipment-pouches";
+  pouches.append(makeSectionHeading("Sacoches (Herboristerie, Potion, etc.)"));
+  for (const [key, label] of [
+    ["pouch-one", "Bourse 1"],
+    ["pouch-two", "Bourse 2"],
+    ["pouch-three", "Bourse 3"],
+    ["pouch-four", "Bourse 4"],
+    ["pouch-five", "Bourse 5"]
+  ]) {
+    pouches.append(renderEquipmentInput(key, label, character, "equipment-pouch-input"));
+  }
+  const ranger = document.createElement("img");
+  ranger.className = "equipment-ranger-art";
+  ranger.src = new URL("../assets/Ranger.png", import.meta.url).href;
+  ranger.alt = "Rôdeur à l'arc";
+  lower.append(packArt, pouches, ranger);
+  sheet.append(lower);
+  return sheet;
+}
+
 function bindSkillField(input, key, character) {
   input.dataset.field = key;
   input.addEventListener("input", () => {
@@ -1717,6 +1848,7 @@ function renderPage(pageId) {
   const page = isRollHistoryPage ? null : pages.find((candidate) => candidate.id === pageId) ?? pages[0];
   currentPageId = isRollHistoryPage ? ROLL_HISTORY_PAGE_ID : page.id;
   content.classList.toggle("is-character-page", !isRollHistoryPage && page.layout === "character");
+  content.classList.toggle("is-equipment-page", !isRollHistoryPage && page.layout === "equipment");
   for (const button of tabContainer.children) {
     button.setAttribute("aria-selected", String(button.dataset.pageId === currentPageId));
   }
@@ -1750,6 +1882,12 @@ function renderPage(pageId) {
 
   if (page.layout === "skills") {
     content.append(renderSkillsPage(character, page.subtitle));
+    content.scrollTop = 0;
+    return;
+  }
+
+  if (page.layout === "equipment") {
+    content.append(renderEquipmentSheet(character, page));
     content.scrollTop = 0;
     return;
   }
