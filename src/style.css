@@ -1183,6 +1183,69 @@ button:disabled {
   border-radius: 6px;
 }
 
+.inventory-table {
+  display: grid;
+  gap: 2px;
+}
+
+.inventory-row {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: 26px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+}
+
+.inventory-data-grid {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: var(--inventory-column-widths);
+}
+
+.inventory-sort-button {
+  min-width: 0;
+  padding: 7px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: #30232a;
+  color: #d2bfc5;
+  font-size: 9px;
+  font-weight: 700;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.inventory-sort-button:hover,
+.inventory-sort-button:focus-visible {
+  color: var(--accent-light);
+}
+
+.inventory-row-delete {
+  width: 24px;
+  height: 24px;
+  justify-self: center;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.inventory-row-delete:hover:not(:disabled) {
+  border-color: var(--accent-light);
+  color: var(--accent-light);
+}
+
+.inventory-row-delete:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.inventory-add-row {
+  justify-self: start;
+}
+
 .table-heading {
   min-width: 0;
   padding: 7px 6px;

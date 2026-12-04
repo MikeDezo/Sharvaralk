@@ -9,6 +9,7 @@ const ROLL_HISTORY_PAGE_ID = "roll-history";
 const MIN_POPOVER_WIDTH = 760;
 const MIN_POPOVER_HEIGHT = 780;
 const STAT_COLUMNS = ["C.C.", "C.T.", "FOR", "END", "ATT", "AGI", "P.V.", "SAG", "INI", "INT", "S.F.", "F.M.", "C.D.", "Soc."];
+const tableSortStates = new Map();
 const pages = [
   {
     id: "identity",
@@ -27,7 +28,9 @@ const pages = [
           columns: ["Qte", "Objet", "Description"],
           rows: 12,
           widths: [10, 40, 50],
-          storageColumns: [1, 0, 3]
+          storageColumns: [1, 0, 3],
+          dynamicRows: true,
+          rowCountKey: "equipment-inventory-row-count"
         }
       },
       {
@@ -1415,6 +1418,10 @@ function makeSectionHeading(text) {
 
 function renderTable(section, pageId, sectionIndex, character) {
   const table = section.table;
+  if (table.dynamicRows) {
+    return renderDynamicTable(section, pageId, sectionIndex, character);
+  }
+
   const grid = document.createElement("div");
   grid.className = `sheet-table${table.paired ? " sheet-table-paired" : ""}`;
   grid.style.setProperty("--column-count", String(table.columns.length));
@@ -1449,6 +1456,132 @@ function renderTable(section, pageId, sectionIndex, character) {
     }
   }
   return grid;
+}
+
+function renderDynamicTable(section, pageId, sectionIndex, character) {
+  const table = section.table;
+  const countKey = table.rowCountKey ?? `${pageId}-table-${sectionIndex}-row-count`;
+  const savedCount = Number(character.fields[countKey]);
+  const rowCount = Number.isInteger(savedCount) && savedCount >= 0 ? savedCount : table.rows;
+  const storedColumns = table.storageColumns ?? table.columns.map((_, index) => index);
+  const sortState = tableSortStates.get(character.id);
+  const tableElement = document.createElement("div");
+  tableElement.className = "inventory-table";
+
+  const header = document.createElement("div");
+  header.className = "inventory-row inventory-table-header";
+  const headerActionSpacer = document.createElement("span");
+  headerActionSpacer.setAttribute("aria-hidden", "true");
+  const headerColumns = document.createElement("div");
+  headerColumns.className = "inventory-data-grid";
+  headerColumns.style.setProperty("--inventory-column-widths", table.widths.map((width) => `${width}%`).join(" "));
+  for (const [column, title] of table.columns.entries()) {
+    const sortButton = document.createElement("button");
+    sortButton.className = "inventory-sort-button";
+    sortButton.type = "button";
+    const isSorted = sortState?.column === column;
+    sortButton.textContent = `${title}${isSorted ? sortState.ascending ? " ↑" : " ↓" : ""}`;
+    sortButton.setAttribute("aria-label", `Trier par ${title}${isSorted ? `, ordre ${sortState.ascending ? "croissant" : "décroissant"}` : ""}`);
+    sortButton.addEventListener("click", () => {
+      const ascending = sortState?.column === column ? !sortState.ascending : true;
+      const sortStorageColumn = storedColumns[column];
+      const values = Array.from({ length: rowCount }, (_, row) => ({
+        row,
+        sortValue: character.fields[`${pageId}-table-${sectionIndex}-${row}-${sortStorageColumn}`] ?? ""
+      }));
+      values.sort((left, right) => {
+        const leftValue = left.sortValue.trim();
+        const rightValue = right.sortValue.trim();
+        if (!leftValue) return rightValue ? 1 : left.row - right.row;
+        if (!rightValue) return -1;
+        const leftNumber = Number(leftValue);
+        const rightNumber = Number(rightValue);
+        const comparison = Number.isFinite(leftNumber) && Number.isFinite(rightNumber)
+          ? leftNumber - rightNumber
+          : leftValue.localeCompare(rightValue, "fr", { numeric: true, sensitivity: "base" });
+        return (ascending ? comparison : -comparison) || left.row - right.row;
+      });
+
+      const movedRows = values.map(({ row }) => storedColumns.map((storageColumn) =>
+        character.fields[`${pageId}-table-${sectionIndex}-${row}-${storageColumn}`]
+      ));
+      for (const [row, rowValues] of movedRows.entries()) {
+        for (const [column, storageColumn] of storedColumns.entries()) {
+          const fieldKey = `${pageId}-table-${sectionIndex}-${row}-${storageColumn}`;
+          if (rowValues[column] === undefined) delete character.fields[fieldKey];
+          else character.fields[fieldKey] = rowValues[column];
+        }
+      }
+
+      tableSortStates.set(character.id, { column, ascending });
+      saveState(character);
+      renderPage(pageId);
+    });
+    headerColumns.append(sortButton);
+  }
+  header.append(headerActionSpacer, headerColumns);
+  tableElement.append(header);
+
+  for (let row = 0; row < rowCount; row += 1) {
+    const rowElement = document.createElement("div");
+    rowElement.className = "inventory-row";
+    const deleteButton = document.createElement("button");
+    deleteButton.className = "inventory-row-delete";
+    deleteButton.type = "button";
+    deleteButton.textContent = "×";
+    deleteButton.disabled = rowCount <= 1;
+    deleteButton.setAttribute("aria-label", `Supprimer la ligne ${row + 1} de l'inventaire`);
+    deleteButton.addEventListener("click", () => {
+      for (let currentRow = row; currentRow < rowCount - 1; currentRow += 1) {
+        for (const storageColumn of storedColumns) {
+          const currentKey = `${pageId}-table-${sectionIndex}-${currentRow}-${storageColumn}`;
+          const nextKey = `${pageId}-table-${sectionIndex}-${currentRow + 1}-${storageColumn}`;
+          if (Object.hasOwn(character.fields, nextKey)) character.fields[currentKey] = character.fields[nextKey];
+          else delete character.fields[currentKey];
+        }
+      }
+      for (const storageColumn of storedColumns) {
+        delete character.fields[`${pageId}-table-${sectionIndex}-${rowCount - 1}-${storageColumn}`];
+      }
+      character.fields[countKey] = String(rowCount - 1);
+      saveState(character);
+      renderPage(pageId);
+    });
+
+    const columns = document.createElement("div");
+    columns.className = "inventory-data-grid";
+    columns.style.setProperty("--inventory-column-widths", table.widths.map((width) => `${width}%`).join(" "));
+    for (const [column, title] of table.columns.entries()) {
+      const storageColumn = storedColumns[column];
+      const fieldKey = `${pageId}-table-${sectionIndex}-${row}-${storageColumn}`;
+      const input = document.createElement("input");
+      input.className = "table-input";
+      input.type = "text";
+      input.dataset.field = fieldKey;
+      input.setAttribute("aria-label", `${section.title}, ligne ${row + 1}, ${title}`);
+      if (table.widths[column] <= 10) input.classList.add("is-small");
+      input.value = character.fields[fieldKey] ?? "";
+      input.addEventListener("input", () => {
+        character.fields[fieldKey] = input.value;
+        saveState(character);
+      });
+      columns.append(input);
+    }
+    rowElement.append(deleteButton, columns);
+    tableElement.append(rowElement);
+  }
+
+  const addButton = document.createElement("button");
+  addButton.className = "dynamic-card-add inventory-add-row";
+  addButton.type = "button";
+  addButton.textContent = "＋ Ajouter une ligne";
+  addButton.addEventListener("click", () => {
+    character.fields[countKey] = String(rowCount + 1);
+    saveState(character);
+    renderPage(pageId);
+  });
+  tableElement.append(addButton);
+  return tableElement;
 }
 
 function bindSkillField(input, key, character) {
