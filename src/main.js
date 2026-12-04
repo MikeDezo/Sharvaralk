@@ -1155,8 +1155,8 @@ function renderRollHistoryPage() {
 async function rollCheck(totalCell, checkName, checkType, targetValue, resultOutput, rollTarget) {
   if (totalCell.dataset.rolling === "true") return;
   const totalText = totalCell.textContent.trim();
-  const total = Number(totalText);
-  if (totalText === "" || !Number.isFinite(total)) {
+  const baseTotal = Number(totalText);
+  if (totalText === "" || !Number.isFinite(baseTotal)) {
     const message = "Renseignez des valeurs numériques pour calculer le Total.";
     setRollResult(resultOutput, message);
     showStatus(message, true);
@@ -1165,8 +1165,21 @@ async function rollCheck(totalCell, checkName, checkType, targetValue, resultOut
 
   totalCell.dataset.rolling = "true";
   totalCell.setAttribute("aria-busy", "true");
-  setRollResult(resultOutput, "Jet D100 en cours…");
   try {
+    const bonusMalusInput = window.prompt("Bonus/Malus ?", "0");
+    if (bonusMalusInput === null) return;
+    const bonusMalusText = bonusMalusInput.trim();
+    const bonusMalus = Number(bonusMalusText);
+    if (bonusMalusText === "" || !Number.isFinite(bonusMalus)) {
+      const message = "Saisissez un nombre valide pour le bonus ou le malus.";
+      setRollResult(resultOutput, message);
+      showStatus(message, true);
+      return;
+    }
+
+    const total = baseTotal + bonusMalus;
+    if (!Number.isFinite(total)) throw new Error("Le Total modifié n'est pas valide.");
+    setRollResult(resultOutput, "Jet D100 en cours…");
     if (!OBR.isAvailable) throw new Error("Les jets Dice+ sont disponibles dans Owlbear Rodeo uniquement.");
     if (!(await checkDicePlusReady())) throw new Error("Dice+ n'est pas chargé ou n'a pas répondu.");
 
@@ -1240,7 +1253,7 @@ function renderCharacterMatrix(character) {
   matrix.setAttribute("role", "table");
   matrix.setAttribute("aria-label", "Caractéristiques");
   const totalInputs = [];
-  const totalTitle = "Cliquer ou appuyer sur Entrée pour lancer un D100 contre ce total.";
+  const totalTitle = "Cliquer ou appuyer sur Entrée pour lancer un D100 avec un bonus ou malus.";
   const resultOutput = document.createElement("p");
   resultOutput.className = "stat-roll-result";
   resultOutput.setAttribute("role", "status");
@@ -1304,7 +1317,7 @@ function renderCharacterMatrix(character) {
       if (isTotal) {
         input.type = "button";
         input.classList.add("is-total");
-        input.setAttribute("aria-label", `Total, ${column}; cliquer ou appuyer sur Entrée pour lancer un D100`);
+        input.setAttribute("aria-label", `Total, ${column}; cliquer ou appuyer sur Entrée pour saisir un bonus ou malus et lancer un D100`);
         totalInputs.push(input);
         input.addEventListener("click", () => {
           void rollCheck(input, column, "stat", columnIndex, resultOutput, visibilitySelect.value);
@@ -1835,8 +1848,8 @@ function renderSkillRow(character, sectionIndex, columnIndex, rowIndex, skill, r
   const totalOutput = document.createElement("button");
   totalOutput.className = "skill-value-input skill-total-output";
   totalOutput.type = "button";
-  totalOutput.setAttribute("aria-label", `Total calculé, ${skillName}; cliquer ou appuyer sur Entrée pour lancer un D100`);
-  totalOutput.title = "Cliquer ou appuyer sur Entrée pour lancer un D100 contre ce total.";
+  totalOutput.setAttribute("aria-label", `Total calculé, ${skillName}; cliquer ou appuyer sur Entrée pour saisir un bonus ou malus et lancer un D100`);
+  totalOutput.title = "Cliquer ou appuyer sur Entrée pour saisir un bonus ou malus avant le D100.";
   totalOutput.addEventListener("click", () => {
     const currentSkillName = variable ? variableNameInput.value.trim() : skillName;
     const checkName = currentSkillName || "Compétence";
